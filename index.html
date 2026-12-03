@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>L.LLM.P.C. — Local LLM Performance Calculator</title>
+  <meta
+    name="description"
+    content="Input your GPU, Apple Silicon, VRAM, RAM, and bandwidth specs to calculate exact memory fit, GPU layer offload, and tokens/sec across local open-weight AI models."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1 class="brand-title">
+          <span class="brand-dot" aria-hidden="true"></span>
+          L.LLM.P.C.
+        </h1>
+        <p class="brand-subtitle">Local LLM Performance Calculator</p>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="theme-toggle" role="group" aria-label="Visual Theme">
+          <button type="button" id="theme-light-btn" class="theme-btn" data-theme-choice="light" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            Lab Light
+          </button>
+          <button type="button" id="theme-dark-btn" class="theme-btn" data-theme-choice="dark" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            Silicon Dark
+          </button>
+        </div>
+
+        <button type="button" id="share-rig-btn" class="btn-share" title="Copy shareable URL for this hardware build">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+          </svg>
+          Share Rig
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Split-View Workspace -->
+  <main class="workspace">
+    <!-- Left Column: Hardware Configurator -->
+    <aside class="panel config-panel" aria-label="Hardware Configurator">
+      <div class="panel-header">
+        <h2 class="panel-title">Hardware Configurator</h2>
+        <span id="config-mode-badge" class="panel-meta mono">Hybrid</span>
+      </div>
+
+      <!-- 3-Mode Input Switcher: Simple / Hybrid / Power -->
+      <div class="segmented-control" role="tablist" aria-label="Input Detail Mode">
+        <button type="button" id="mode-simple-btn" class="seg-btn" role="tab" data-mode="simple" aria-selected="false">
+          Simple
+        </button>
+        <button type="button" id="mode-hybrid-btn" class="seg-btn active" role="tab" data-mode="hybrid" aria-selected="true">
+          Hybrid
+        </button>
+        <button type="button" id="mode-power-btn" class="seg-btn" role="tab" data-mode="power" aria-selected="false">
+          Power
+        </button>
+      </div>
+
+      <!-- Quick Rig Presets -->
+      <div class="preset-strip">
+        <span class="section-micro-label">Quick Rig Presets</span>
+        <div id="preset-chips" class="preset-chips"></div>
+      </div>
+
+      <div class="control-divider"></div>
+
+      <!-- Core Hardware Selection (Visible in All Modes) -->
+      <div class="control-group">
+        <div class="field">
+          <span class="field-label">Platform Architecture</span>
+          <div id="platform-grid" class="platform-grid" role="group" aria-label="Platform Architecture"></div>
+        </div>
+
+        <!-- Preset Dropdown (Discrete GPU / Apple Silicon / Unified APU / CPU Profile) -->
+        <div class="field" id="hardware-preset-field">
+          <label for="hardware-preset-select" id="hardware-preset-label" class="field-label">GPU</label>
+          <div class="select-wrap">
+            <select id="hardware-preset-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <!-- Simple-mode System RAM selector (shown for discrete/cpu in simple mode) -->
+        <div class="field" id="simple-ram-field" hidden>
+          <label for="simple-ram-select" class="field-label">System RAM</label>
+          <div class="select-wrap">
+            <select id="simple-ram-select" class="select-input">
+              <option value="16">16 GB System RAM</option>
+              <option value="32">32 GB System RAM</option>
+              <option value="64" selected>64 GB System RAM</option>
+              <option value="96">96 GB System RAM</option>
+              <option value="128">128 GB System RAM</option>
+              <option value="192">192 GB System RAM</option>
+              <option value="256">256 GB System RAM</option>
+              <option value="512">512 GB System RAM</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hybrid + Power Controls: Custom Sliders & Inference Targets -->
+      <div id="hybrid-controls" class="control-group">
+        <div class="control-divider"></div>
+
+        <!-- VRAM / Unified Memory Slider -->
+        <div class="field" id="vram-field">
+          <div class="field-row">
+            <label for="vram-slider" id="vram-label" class="field-label">VRAM (per GPU)</label>
+            <div class="numeric-badge">
+              <input type="number" id="vram-input" min="4" max="512" step="1" aria-label="VRAM in GB" />
+              <span class="field-value-unit">GB</span>
+            </div>
+          </div>
+          <input type="range" id="vram-slider" class="range-slider" min="4" max="512" step="2" />
+        </div>
+
+        <!-- Memory Bandwidth Slider -->
+        <div class="field" id="bandwidth-field">
+          <div class="field-row">
+            <label for="bandwidth-slider" id="bandwidth-label" class="field-label">Memory Bandwidth</label>
+            <div class="numeric-badge">
+              <input type="number" id="bandwidth-input" min="40" max="4000" step="10" aria-label="Memory bandwidth in GB/s" />
+              <span class="field-value-unit">GB/s</span>
+            </div>
+          </div>
+          <input type="range" id="bandwidth-slider" class="range-slider" min="80" max="3400" step="10" />
+        </div>
+
+        <!-- System RAM Slider (Discrete + CPU Only) -->
+        <div class="field" id="sysram-field">
+          <div class="field-row">
+            <label for="sysram-slider" class="field-label">System RAM</label>
+            <span id="sysram-value" class="field-value">64 GB</span>
+          </div>
+          <input type="range" id="sysram-slider" class="range-slider" min="8" max="512" step="8" />
+        </div>
+
+        <!-- Multi-GPU Count (Discrete Only) -->
+        <div class="field" id="gpucount-field">
+          <div class="field-row">
+            <label for="gpucount-slider" class="field-label">GPU Count</label>
+            <span id="gpucount-value" class="field-value">1×</span>
+          </div>
+          <input type="range" id="gpucount-slider" class="range-slider" min="1" max="8" step="1" />
+        </div>
+
+        <div class="control-divider"></div>
+
+        <!-- Quantization Selector -->
+        <div class="field">
+          <div class="field-row">
+            <label for="quant-select" class="field-label">Weight Quantization</label>
+            <span id="quant-bpw-label" class="panel-meta mono">~4.85 bpw</span>
+          </div>
+          <div class="select-wrap">
+            <select id="quant-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <!-- Context Window Slider -->
+        <div class="field">
+          <div class="field-row">
+            <label for="context-slider" class="field-label">Context Window</label>
+            <span id="context-value" class="field-value">8K tokens</span>
+          </div>
+          <input type="range" id="context-slider" class="range-slider" min="0" max="6" step="1" />
+        </div>
+      </div>
+
+      <!-- Power-Only Controls: Topology, RAM Speed, Unified Cap, KV Quant, Backend -->
+      <div id="power-controls" class="control-group" hidden>
+        <div class="control-divider"></div>
+        <span class="section-micro-label">Power-User Tuning</span>
+
+        <!-- Interconnect (Discrete Only) -->
+        <div class="field" id="interconnect-field">
+          <label for="interconnect-select" class="field-label">GPU Interconnect / Bus</label>
+          <div class="select-wrap">
+            <select id="interconnect-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <!-- System RAM Speed / Channels (Discrete + CPU Only) -->
+        <div class="field" id="ramtier-field">
+          <label for="ramtier-select" class="field-label">System RAM Bandwidth Tier</label>
+          <div class="select-wrap">
+            <select id="ramtier-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <!-- Unified Memory Cap (Apple / APU Only) -->
+        <div class="field" id="unifiedcap-field">
+          <div class="field-row">
+            <label for="unifiedcap-slider" class="field-label">Unified GPU Memory Cap</label>
+            <span id="unifiedcap-value" class="field-value">80%</span>
+          </div>
+          <input type="range" id="unifiedcap-slider" class="range-slider" min="60" max="90" step="2" />
+        </div>
+
+        <!-- Compute TFLOPS override -->
+        <div class="field" id="tflops-field">
+          <div class="field-row">
+            <label for="tflops-slider" class="field-label">FP16 Tensor Compute (Prefill)</label>
+            <span id="tflops-value" class="field-value">165 TFLOPS</span>
+          </div>
+          <input type="range" id="tflops-slider" class="range-slider" min="4" max="1000" step="2" />
+        </div>
+
+        <!-- KV Cache Quantization -->
+        <div class="field">
+          <label for="kvquant-select" class="field-label">KV Cache Precision</label>
+          <div class="select-wrap">
+            <select id="kvquant-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <!-- Inference Backend -->
+        <div class="field">
+          <label for="backend-select" class="field-label">Inference Runtime</label>
+          <div class="select-wrap">
+            <select id="backend-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <!-- Flash Attention Toggle -->
+        <div class="toggle-row">
+          <div>
+            <div class="field-label" style="color: var(--ink-primary);">Flash Attention</div>
+            <div class="panel-meta">Reduces long-context scratch memory</div>
+          </div>
+          <button type="button" id="flash-attn-toggle" class="toggle-switch" role="switch" aria-checked="true" aria-label="Toggle Flash Attention"></button>
+        </div>
+      </div>
+
+      <!-- Simple-Mode Hint -->
+      <div id="simple-mode-hint" class="simple-mode-hint" hidden>
+        Evaluating at <strong class="mono">Q4_K_M</strong> &amp; <strong class="mono">8K</strong> context.
+        Switch to <button type="button" class="inline-link-btn" data-switch-mode="hybrid">Hybrid</button> or
+        <button type="button" class="inline-link-btn" data-switch-mode="power">Power</button> for custom VRAM, multi-GPU, quantization, and backend tuning.
+      </div>
+    </aside>
+
+    <!-- Right Column: Live Summary + Model Matrix -->
+    <section class="results-column" aria-label="Live Performance Results">
+      <!-- Live Performance Summary -->
+      <article class="panel summary-panel" aria-live="polite">
+        <div class="summary-header">
+          <div class="summary-tier">
+            <span>Live Performance Summary</span>
+            <span id="summary-tier-pill" class="tier-pill">Workstation Tier</span>
+          </div>
+          <span id="summary-pool-meta" class="summary-pool-meta">24 GB VRAM · 64 GB RAM</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-cell">
+            <span class="kpi-label">Peak Fast Bandwidth</span>
+            <span id="kpi-bandwidth" class="kpi-value">1,008 GB/s</span>
+            <span id="kpi-bandwidth-sub" class="kpi-sub">786 GB/s effective decode</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Max Comfortable Q4</span>
+            <span id="kpi-max-model" class="kpi-value">32B Dense</span>
+            <span id="kpi-max-model-sub" class="kpi-sub">12 of 19 models fit fast mem</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Primary Bottleneck</span>
+            <span id="kpi-bottleneck" class="kpi-value">VRAM Capacity</span>
+            <span id="kpi-bottleneck-sub" class="kpi-sub">14B–32B fly; 70B+ offloads</span>
+          </div>
+        </div>
+
+        <!-- Stacked Memory Allocation Bar for Focused / Selected Model -->
+        <div class="memory-section">
+          <div class="memory-header">
+            <span class="memory-focus-label">
+              Memory Profile: <strong id="focus-model-name">Qwen 3 32B</strong>
+              <span id="focus-model-quant" class="mono" style="color: var(--ink-muted);"></span>
+            </span>
+            <span id="memory-totals" class="memory-totals"><strong>22.8 GB</strong> / 23.3 GB usable VRAM</span>
+          </div>
+
+          <div class="memory-bar" role="img" id="memory-bar" aria-label="Memory allocation breakdown">
+            <div id="seg-weights" class="mem-seg weights" style="width: 0%"></div>
+            <div id="seg-kv" class="mem-seg kv" style="width: 0%"></div>
+            <div id="seg-overhead" class="mem-seg overhead" style="width: 0%"></div>
+            <div id="seg-offload" class="mem-seg offload" style="width: 0%"></div>
+          </div>
+
+          <div id="memory-legend" class="memory-legend"></div>
+        </div>
+      </article>
+
+      <!-- Filterable Local LLM Model Matrix -->
+      <article class="panel matrix-panel">
+        <div class="matrix-toolbar">
+          <div class="matrix-title-wrap">
+            <h2 class="panel-title">Local LLM Model Matrix</h2>
+            <span id="matrix-count" class="matrix-count">19 models</span>
+          </div>
+          <div id="filter-pills" class="filter-pills" role="group" aria-label="Filter Models">
+            <button type="button" class="filter-pill active" data-filter="all">All</button>
+            <button type="button" class="filter-pill" data-filter="fits">Fits Fast Mem</button>
+            <button type="button" class="filter-pill" data-filter="Dense">Dense</button>
+            <button type="button" class="filter-pill" data-filter="MoE">MoE</button>
+            <button type="button" class="filter-pill" data-filter="Coding">Coding</button>
+            <button type="button" class="filter-pill" data-filter="Reasoning">Reasoning</button>
+          </div>
+        </div>
+
+        <div class="matrix-controls">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input type="search" id="model-search" class="text-input" placeholder="Search Llama, Qwen, DeepSeek, Gemma…" aria-label="Search models" />
+          </div>
+
+          <div class="matrix-right-tools">
+            <div class="select-wrap">
+              <select id="model-sort" class="select-input sort-select" aria-label="Sort models">
+                <option value="recommended">Sort: Best Fit</option>
+                <option value="speed_desc">Sort: Fastest (tok/s)</option>
+                <option value="params_desc">Sort: Largest Params</option>
+                <option value="params_asc">Sort: Smallest Params</option>
+                <option value="mem_asc">Sort: Lowest Memory</option>
+              </select>
+            </div>
+            <button type="button" id="toggle-custom-model-btn" class="btn-custom-model" aria-expanded="false">
+              + Custom Model
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Custom Model Tester -->
+        <form id="custom-model-drawer" class="custom-model-drawer" hidden>
+          <div class="custom-field">
+            <label for="custom-name">Model Name</label>
+            <input type="text" id="custom-name" class="text-input" placeholder="e.g. My Fine-Tune 40B" maxlength="40" />
+          </div>
+          <div class="custom-field">
+            <label for="custom-total-b">Total Params (B)</label>
+            <input type="number" id="custom-total-b" class="text-input mono" value="40" min="0.5" max="2000" step="0.5" required />
+          </div>
+          <div class="custom-field">
+            <label for="custom-active-b">Active Params (B)</label>
+            <input type="number" id="custom-active-b" class="text-input mono" value="40" min="0.5" max="2000" step="0.5" required />
+          </div>
+          <div class="custom-field">
+            <label for="custom-arch">Architecture</label>
+            <select id="custom-arch" class="select-input">
+              <option value="dense">Dense (GQA)</option>
+              <option value="moe">MoE (Sparse)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-add-custom">Evaluate</button>
+        </form>
+
+        <!-- Table Headers + Dynamic Model Rows -->
+        <div class="matrix-table-wrap">
+          <div class="matrix-head" aria-hidden="true">
+            <span>Model</span>
+            <span>Quant</span>
+            <span>Memory Fit</span>
+            <span>Speed</span>
+            <span>Status</span>
+          </div>
+          <div id="model-list" class="model-list" role="list"></div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>L.LLM.P.C. — Physics-based local LLM inference estimates (memory bandwidth decode + Tensor FLOPS prefill).</span>
+    <span>Click any model row to inspect layer offload, KV cache breakdown, TTFT, and quantization trade-offs.</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/ui/app.js"></script>
+</body>
+</html>
