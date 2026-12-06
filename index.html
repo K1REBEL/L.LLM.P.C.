@@ -93,11 +93,69 @@
           <div id="platform-grid" class="platform-grid" role="group" aria-label="Platform Architecture"></div>
         </div>
 
-        <!-- Preset Dropdown (Discrete GPU / Apple Silicon / Unified APU / CPU Profile) -->
+        <!-- Preset Dropdown & PassMark Catalog Switcher (Discrete GPU / Apple Silicon / Unified APU / CPU) -->
         <div class="field" id="hardware-preset-field">
-          <label for="hardware-preset-select" id="hardware-preset-label" class="field-label">GPU</label>
-          <div class="select-wrap">
+          <div class="field-row">
+            <label for="hardware-preset-select" id="hardware-preset-label" class="field-label">GPU Model</label>
+            <div id="gpu-catalog-switch" class="catalog-switch" role="tablist" aria-label="GPU Catalog Source">
+              <button type="button" id="catalog-featured-btn" class="catalog-tab active" role="tab" data-gpu-catalog="featured" aria-selected="true">
+                Featured (25)
+              </button>
+              <button type="button" id="catalog-passmark-btn" class="catalog-tab" role="tab" data-gpu-catalog="passmark" aria-selected="false">
+                PassMark List (242)
+              </button>
+            </div>
+            <span id="passmark-power-badge" class="panel-meta mono" hidden>PassMark List (242)</span>
+          </div>
+
+          <div id="hardware-select-wrap" class="select-wrap">
             <select id="hardware-preset-select" class="select-input"></select>
+          </div>
+
+          <!-- Searchable PassMark Video Card Picker (shown when PassMark List tab is active) -->
+          <div id="passmark-picker" class="passmark-picker" hidden>
+            <div class="passmark-search-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                type="search"
+                id="passmark-search"
+                class="text-input passmark-search-input"
+                placeholder="Search PassMark GPUs (e.g. RTX 3060, P40, W7900, B580)…"
+                aria-label="Search PassMark video card list"
+              />
+            </div>
+
+            <div id="passmark-filters" class="passmark-filters" role="group" aria-label="Filter PassMark GPUs">
+              <button type="button" class="pm-chip active" data-pm-filter="all">All</button>
+              <button type="button" class="pm-chip" data-pm-filter="NVIDIA">NVIDIA</button>
+              <button type="button" class="pm-chip" data-pm-filter="AMD">AMD</button>
+              <button type="button" class="pm-chip" data-pm-filter="Intel">Intel</button>
+              <button type="button" class="pm-chip" data-pm-filter="Laptop">Laptop</button>
+              <button type="button" class="pm-chip" data-pm-filter="Workstation">Workstation</button>
+              <button type="button" class="pm-chip" data-pm-filter="Datacenter">Datacenter</button>
+            </div>
+
+            <div class="passmark-list-meta">
+              <span id="passmark-match-count" class="mono">242 GPUs</span>
+              <span class="mono">Sorted by G3D Mark</span>
+            </div>
+
+            <div id="passmark-list" class="passmark-list" role="listbox" aria-label="PassMark Video Cards"></div>
+          </div>
+
+          <!-- Selected GPU PassMark Benchmark Readout -->
+          <div id="gpu-benchmark-strip" class="benchmark-strip">
+            <span id="gpu-benchmark-stats" class="mono">PassMark G3D: 38,016 · Compute: 25,948</span>
+            <a
+              href="https://www.videocardbenchmark.net/gpu_list.php"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="benchmark-source-link"
+              title="Open PassMark Video Card List"
+            >PassMark ↗</a>
           </div>
         </div>
 

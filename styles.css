@@ -1479,6 +1479,222 @@ button {
 }
 
 /* ==========================================================================
+   PassMark Video Card Catalog Picker
+   ========================================================================== */
+
+.catalog-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-control);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.catalog-tab {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.catalog-tab:hover {
+  color: var(--ink-primary);
+}
+
+.catalog-tab.active {
+  background: var(--seg-active-bg);
+  color: var(--seg-active-ink);
+}
+
+.passmark-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 10px;
+}
+
+.passmark-search-row {
+  position: relative;
+}
+
+.passmark-search-row svg {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 13px;
+  height: 13px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.passmark-search-input {
+  padding: 7px 10px 7px 29px;
+  font-size: 0.79rem;
+  background: var(--bg-surface);
+}
+
+.passmark-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pm-chip {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  font-size: 0.69rem;
+  font-weight: 600;
+  transition: all var(--transition-fast);
+}
+
+.pm-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.pm-chip.active {
+  background: var(--seg-active-bg);
+  color: var(--seg-active-ink);
+  border-color: var(--seg-active-bg);
+}
+
+.passmark-list-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  padding: 0 2px;
+}
+
+.passmark-list {
+  max-height: 224px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.pm-gpu-item {
+  width: 100%;
+  border: 1px solid transparent;
+  background: var(--bg-surface);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.pm-gpu-item:hover {
+  background: var(--bg-row-hover);
+  border-color: var(--border-hairline);
+}
+
+.pm-gpu-item.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pm-gpu-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pm-gpu-name {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pm-gpu-specs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+}
+
+.pm-gpu-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.pm-g3d-val {
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.pm-g3d-lbl {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.pm-empty {
+  text-align: center;
+  padding: 18px 10px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.benchmark-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg-control);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.benchmark-source-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 0.71rem;
+}
+
+.benchmark-source-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 

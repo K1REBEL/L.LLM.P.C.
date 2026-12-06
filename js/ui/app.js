@@ -6,6 +6,7 @@
  */
 
 import {
+  ALL_DISCRETE_GPUS,
   APPLE_SOCS,
   BACKENDS,
   CPU_PROFILES,
@@ -37,6 +38,9 @@ import {
 
 const state = {
   mode: 'hybrid', // 'simple' | 'hybrid' | 'power'
+  gpuCatalog: 'featured', // 'featured' | 'passmark'
+  passmarkSearch: '',
+  passmarkFilter: 'all',
   activePresetId: 'rtx4090_ws',
   filter: 'all',
   search: '',
@@ -82,7 +86,19 @@ const el = {
   platformGrid: document.getElementById('platform-grid'),
 
   hardwarePresetLabel: document.getElementById('hardware-preset-label'),
+  hardwareSelectWrap: document.getElementById('hardware-select-wrap'),
   hardwarePresetSelect: document.getElementById('hardware-preset-select'),
+  gpuCatalogSwitch: document.getElementById('gpu-catalog-switch'),
+  catalogFeaturedBtn: document.getElementById('catalog-featured-btn'),
+  catalogPassmarkBtn: document.getElementById('catalog-passmark-btn'),
+  passmarkPowerBadge: document.getElementById('passmark-power-badge'),
+  passmarkPicker: document.getElementById('passmark-picker'),
+  passmarkSearch: document.getElementById('passmark-search'),
+  passmarkFilters: document.getElementById('passmark-filters'),
+  passmarkMatchCount: document.getElementById('passmark-match-count'),
+  passmarkList: document.getElementById('passmark-list'),
+  gpuBenchmarkStrip: document.getElementById('gpu-benchmark-strip'),
+  gpuBenchmarkStats: document.getElementById('gpu-benchmark-stats'),
   simpleRamField: document.getElementById('simple-ram-field'),
   simpleRamSelect: document.getElementById('simple-ram-select'),
 
@@ -308,6 +324,9 @@ function hydrateFromHash() {
       c.vramGB = preset.vramGB;
       c.vramBandwidthGBs = preset.bandwidthGBs;
       c.gpuTflops = preset.fp16Tflops;
+      if (!preset.featured) {
+        state.gpuCatalog = 'passmark';
+      }
     }
   }
   if (params.get('soc')) {
@@ -369,6 +388,11 @@ function hydrateFromHash() {
 // ============================================================================
 
 function populateStaticOptions() {
+  // Dynamic GPU catalog tab counts
+  el.catalogFeaturedBtn.textContent = `Featured (${DISCRETE_GPUS.length})`;
+  el.catalogPassmarkBtn.textContent = `PassMark List (${ALL_DISCRETE_GPUS.length})`;
+  el.passmarkPowerBadge.textContent = `PassMark List (${ALL_DISCRETE_GPUS.length})`;
+
   // Quick Rig Presets
   el.presetChips.innerHTML = QUICK_RIG_PRESETS.map(
     (p) =>
@@ -415,17 +439,26 @@ function populateHardwarePresetSelect() {
     el.hardwarePresetLabel.textContent = 'GPU Model';
     const groups = { NVIDIA: [], AMD: [], Intel: [] };
     DISCRETE_GPUS.forEach((g) => groups[g.vendor].push(g));
-    el.hardwarePresetSelect.innerHTML = Object.entries(groups)
-      .map(
-        ([vendor, list]) =>
-          `<optgroup label="${vendor}">${list
-            .map(
-              (g) =>
-                `<option value="${g.id}">${escapeHtml(g.name)} (${g.vramGB} GB · ${g.bandwidthGBs} GB/s)</option>`
-            )
-            .join('')}</optgroup>`
-      )
-      .join('');
+
+    // If the currently selected GPU came from the PassMark list and isn't in Featured, pin it at top
+    const activeGpu = findHardwarePreset('discrete', state.config.gpuId);
+    const extraGroup = activeGpu && !activeGpu.featured
+      ? `<optgroup label="Selected from PassMark List"><option value="${activeGpu.id}">${escapeHtml(activeGpu.name)} (${activeGpu.vramGB} GB · ${activeGpu.bandwidthGBs} GB/s)</option></optgroup>`
+      : '';
+
+    el.hardwarePresetSelect.innerHTML =
+      extraGroup +
+      Object.entries(groups)
+        .map(
+          ([vendor, list]) =>
+            `<optgroup label="${vendor}">${list
+              .map(
+                (g) =>
+                  `<option value="${g.id}">${escapeHtml(g.name)} (${g.vramGB} GB · ${g.bandwidthGBs} GB/s)</option>`
+              )
+              .join('')}</optgroup>`
+        )
+        .join('');
     el.hardwarePresetSelect.value = state.config.gpuId;
   } else if (p === 'apple') {
     el.hardwarePresetLabel.textContent = 'Apple Silicon Chip';
@@ -446,6 +479,73 @@ function populateHardwarePresetSelect() {
     ).join('');
     el.hardwarePresetSelect.value = state.config.cpuProfileId;
   }
+}
+
+function renderPassmarkList() {
+  const q = state.passmarkSearch.trim().toLowerCase();
+  const f = state.passmarkFilter;
+
+  const filtered = ALL_DISCRETE_GPUS.filter((g) => {
+    if (f !== 'all') {
+      if (f === 'NVIDIA' || f === 'AMD' || f === 'Intel') {
+        if (g.vendor !== f) return false;
+      } else if (g.category !== f) {
+        return false;
+      }
+    }
+    if (q) {
+      const hay = `${g.name} ${g.vendor} ${g.category} ${g.vramGB}gb`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  el.passmarkMatchCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'GPU' : 'GPUs'}`;
+
+  if (filtered.length === 0) {
+    el.passmarkList.innerHTML = `<div class="pm-empty">No video cards match "${escapeHtml(state.passmarkSearch)}".</div>`;
+    return;
+  }
+
+  el.passmarkList.innerHTML = filtered
+    .map((g) => {
+      const selected = g.id === state.config.gpuId;
+      return `
+        <button type="button" class="pm-gpu-item ${selected ? 'selected' : ''}" role="option" aria-selected="${selected}" data-pm-gpu-id="${g.id}">
+          <div class="pm-gpu-main">
+            <span class="pm-gpu-name">${escapeHtml(g.name)}</span>
+            <span class="pm-gpu-specs">
+              <span>${g.vramGB} GB</span>
+              <span>·</span>
+              <span>${g.bandwidthGBs} GB/s</span>
+              <span>·</span>
+              <span>${escapeHtml(g.category)}</span>
+            </span>
+          </div>
+          <div class="pm-gpu-score">
+            <span class="pm-g3d-val">${formatInt(g.g3dMark)}</span>
+            <span class="pm-g3d-lbl">G3D</span>
+          </div>
+        </button>
+      `;
+    })
+    .join('');
+}
+
+function updateGpuBenchmarkStrip() {
+  const isDiscrete = state.config.platform === 'discrete';
+  el.gpuBenchmarkStrip.hidden = !isDiscrete;
+  if (!isDiscrete) return;
+
+  const gpu = findHardwarePreset('discrete', state.config.gpuId);
+  if (!gpu) {
+    el.gpuBenchmarkStrip.hidden = true;
+    return;
+  }
+  const parts = [`G3D: ${formatInt(gpu.g3dMark)}`];
+  if (gpu.computeScore) parts.push(`Compute: ${formatInt(gpu.computeScore)}`);
+  parts.push(gpu.category);
+  el.gpuBenchmarkStats.textContent = parts.join(' · ');
 }
 
 // ============================================================================
@@ -480,7 +580,23 @@ function syncConfiguratorUI() {
     btn.classList.toggle('active', btn.dataset.platformId === c.platform);
   });
 
+  // GPU Catalog Switcher & Picker Visibility (Discrete GPU only)
+  // Power mode drops the Featured section and opens the full searchable PassMark catalog directly.
+  const usePassmark = isDiscrete && (isPower || state.gpuCatalog === 'passmark');
+  el.gpuCatalogSwitch.hidden = !isDiscrete || isPower;
+  el.passmarkPowerBadge.hidden = !(isDiscrete && isPower);
+  el.catalogFeaturedBtn.classList.toggle('active', !usePassmark);
+  el.catalogFeaturedBtn.setAttribute('aria-selected', String(!usePassmark));
+  el.catalogPassmarkBtn.classList.toggle('active', usePassmark);
+  el.catalogPassmarkBtn.setAttribute('aria-selected', String(usePassmark));
+  el.hardwareSelectWrap.hidden = usePassmark;
+  el.passmarkPicker.hidden = !usePassmark;
+
   populateHardwarePresetSelect();
+  if (usePassmark) {
+    renderPassmarkList();
+  }
+  updateGpuBenchmarkStrip();
 
   // Mode visibility
   el.hybridControls.hidden = isSimple;
@@ -881,6 +997,22 @@ function switchPlatform(platformId) {
   renderAll();
 }
 
+function selectDiscreteGpu(gpuId) {
+  state.activePresetId = null;
+  state.config.gpuId = gpuId;
+  const gpu = findHardwarePreset('discrete', gpuId);
+  if (gpu) {
+    state.config.vramGB = gpu.vramGB;
+    state.config.vramBandwidthGBs = gpu.bandwidthGBs;
+    state.config.gpuTflops = gpu.fp16Tflops;
+    if (gpu.nvlink && state.config.gpuCount > 1) {
+      state.config.interconnectId = 'nvlink';
+    }
+  }
+  syncConfiguratorUI();
+  renderAll();
+}
+
 function switchMode(newMode) {
   state.mode = newMode;
   syncConfiguratorUI();
@@ -895,7 +1027,11 @@ function bindEvents() {
   // Share Rig
   el.shareRigBtn.addEventListener('click', async () => {
     const hash = serializeConfigToHash();
-    window.history.replaceState(null, '', hash);
+    try {
+      window.history.replaceState(null, '', hash);
+    } catch {
+      // Ignore in opaque-origin preview sandboxes
+    }
     const fullUrl = window.location.href;
     try {
       await navigator.clipboard.writeText(fullUrl);
@@ -926,20 +1062,47 @@ function bindEvents() {
     if (btn) switchPlatform(btn.dataset.platformId);
   });
 
+  // GPU Catalog Switcher (Featured vs PassMark List)
+  el.gpuCatalogSwitch.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-gpu-catalog]');
+    if (!btn) return;
+    state.gpuCatalog = btn.dataset.gpuCatalog;
+    syncConfiguratorUI();
+    if (state.gpuCatalog === 'passmark') {
+      el.passmarkSearch.focus();
+    }
+  });
+
+  // PassMark Search Input
+  el.passmarkSearch.addEventListener('input', (e) => {
+    state.passmarkSearch = e.target.value;
+    renderPassmarkList();
+  });
+
+  // PassMark Vendor / Category Filter Chips
+  el.passmarkFilters.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-pm-filter]');
+    if (!chip) return;
+    state.passmarkFilter = chip.dataset.pmFilter;
+    el.passmarkFilters.querySelectorAll('.pm-chip').forEach((c) => c.classList.toggle('active', c === chip));
+    renderPassmarkList();
+  });
+
+  // PassMark GPU List Selection
+  el.passmarkList.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-pm-gpu-id]');
+    if (!item) return;
+    selectDiscreteGpu(item.dataset.pmGpuId);
+  });
+
   // Hardware Preset Dropdown
   el.hardwarePresetSelect.addEventListener('change', (e) => {
     const val = e.target.value;
     state.activePresetId = null;
     const p = state.config.platform;
     if (p === 'discrete') {
-      state.config.gpuId = val;
-      const gpu = findHardwarePreset('discrete', val);
-      state.config.vramGB = gpu.vramGB;
-      state.config.vramBandwidthGBs = gpu.bandwidthGBs;
-      state.config.gpuTflops = gpu.fp16Tflops;
-      if (gpu.nvlink && state.config.gpuCount > 1) {
-        state.config.interconnectId = 'nvlink';
-      }
+      selectDiscreteGpu(val);
+      return;
     } else if (p === 'apple') {
       state.config.socId = val;
       const soc = findHardwarePreset('apple', val);

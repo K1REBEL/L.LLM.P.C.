@@ -6,6 +6,7 @@
  */
 
 import {
+  ALL_DISCRETE_GPUS,
   BACKENDS,
   CPU_PROFILES,
   DISCRETE_GPUS,
@@ -520,7 +521,9 @@ export function calculateHardwareSummary(config, evaluations, selectedModelId) {
  * Helper to look up preset hardware details by ID.
  */
 export function findHardwarePreset(platform, id) {
-  if (platform === 'discrete') return DISCRETE_GPUS.find((g) => g.id === id) || DISCRETE_GPUS[4]; // RTX 4090
+  if (platform === 'discrete') {
+    return ALL_DISCRETE_GPUS.find((g) => g.id === id) || ALL_DISCRETE_GPUS.find((g) => g.id === 'rtx4090') || DISCRETE_GPUS[0];
+  }
   if (platform === 'apple') return APPLE_SOCS.find((s) => s.id === id) || APPLE_SOCS[6]; // M4 Max 128
   if (platform === 'apu') return UNIFIED_APUS.find((a) => a.id === id) || UNIFIED_APUS[1]; // Strix Halo 128
   return null;
