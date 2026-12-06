@@ -6,15 +6,17 @@
  */
 
 import {
+  ALL_CPUS,
   ALL_DISCRETE_GPUS,
   BACKENDS,
-  CPU_PROFILES,
   DISCRETE_GPUS,
+  FEATURED_CPUS,
   INTERCONNECTS,
   PLATFORMS,
   RAM_TIERS,
-  APPLE_SOCS,
   UNIFIED_APUS,
+  findAppleChip,
+  formatStorageCapacity,
 } from '../data/hardware.js';
 import { KV_CACHE_QUANTS, QUANTIZATIONS } from '../data/models.js';
 
@@ -86,7 +88,9 @@ export function resolveHardwareCapabilities(config) {
   const usableSystemRamGB = Math.max(4, rawSystemRamGB - Math.min(OS_RAM_RESERVE_GB, rawSystemRamGB * 0.25));
   const ramBwGBs = Math.max(16, Number(config.ramBandwidthGBs) || 76);
   const effectiveRamBwGBs = ramBwGBs * 0.72; // Realistic DDR sustained read utilization for LLM inference
-  const cpuProfile = CPU_PROFILES.find((c) => c.id === config.cpuProfileId) || CPU_PROFILES[0];
+  const cpuProfile = ALL_CPUS.find((c) => c.id === config.cpuProfileId)
+    || ALL_CPUS.find((c) => c.id === 'r9_9950x')
+    || FEATURED_CPUS[0];
 
   if (platform.id === 'cpu') {
     return {
@@ -104,6 +108,7 @@ export function resolveHardwareCapabilities(config) {
       effectiveRamBwGBs,
       effectiveComputeTflops: cpuProfile.fp16Tflops * 0.65,
       cpuTflops: cpuProfile.fp16Tflops,
+      cpuProfile,
       interconnectBwGBs: ramBwGBs,
       backend,
       interconnect,
@@ -387,6 +392,13 @@ export function evaluateModel(model, config, options = {}) {
     advice = `Fits in fast memory, but limited by memory bandwidth (${Math.round(hw.peakFastBwGBs)} GB/s). Consider an MoE model for faster replies.`;
   }
 
+  if (config.platform === 'apple' && config.appleStorageGB) {
+    const usableDiskGB = config.appleStorageGB * 0.78;
+    if (weightsGB > usableDiskGB) {
+      advice += ` Storage note: ${weightsGB.toFixed(1)} GB weights exceed comfortable free space on ${formatStorageCapacity(config.appleStorageGB)}.`;
+    }
+  }
+
   return {
     model,
     quant,
@@ -520,12 +532,19 @@ export function calculateHardwareSummary(config, evaluations, selectedModelId) {
 /**
  * Helper to look up preset hardware details by ID.
  */
-export function findHardwarePreset(platform, id) {
+export function findHardwarePreset(platform, id, subId) {
   if (platform === 'discrete') {
     return ALL_DISCRETE_GPUS.find((g) => g.id === id) || ALL_DISCRETE_GPUS.find((g) => g.id === 'rtx4090') || DISCRETE_GPUS[0];
   }
-  if (platform === 'apple') return APPLE_SOCS.find((s) => s.id === id) || APPLE_SOCS[6]; // M4 Max 128
-  if (platform === 'apu') return UNIFIED_APUS.find((a) => a.id === id) || UNIFIED_APUS[1]; // Strix Halo 128
+  if (platform === 'apple') {
+    return findAppleChip(id, subId);
+  }
+  if (platform === 'apu') {
+    return UNIFIED_APUS.find((a) => a.id === id) || UNIFIED_APUS.find((a) => a.id === 'strix_halo_128') || UNIFIED_APUS[0];
+  }
+  if (platform === 'cpu') {
+    return ALL_CPUS.find((c) => c.id === id) || ALL_CPUS.find((c) => c.id === 'r9_9950x') || FEATURED_CPUS[0];
+  }
   return null;
 }
 

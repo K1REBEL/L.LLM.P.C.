@@ -1694,6 +1694,19 @@ button {
   text-underline-offset: 2px;
 }
 
+/* Apple Silicon Multi-Dimension Configurator */
+.apple-configurator {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.apple-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */

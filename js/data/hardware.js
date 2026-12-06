@@ -1,7 +1,19 @@
 /**
  * Hardware Database & Rig Presets for L.LLM.P.C.
- * Specifications sourced from official vendor datasheets (VRAM, memory bandwidth, FP16 Tensor TFLOPS).
+ * Specifications sourced from official vendor datasheets, PassMark GPU/CPU charts,
+ * and Apple Support Tech Specs (VRAM, memory bandwidth, FP16 Tensor TFLOPS, SSD storage).
  */
+
+import { PASSMARK_GPUS } from './passmark_gpus.js';
+import { PASSMARK_CPUS } from './passmark_cpus.js';
+import {
+  APPLE_DEVICES,
+  APPLE_SUPPORT_URL,
+  findAppleDevice,
+  findAppleChip,
+  getAppleChipBandwidth,
+  formatStorageCapacity,
+} from './apple_silicon.js';
 
 export const PLATFORMS = {
   discrete: {
@@ -30,50 +42,72 @@ export const PLATFORMS = {
   },
 };
 
-import { PASSMARK_GPUS } from './passmark_gpus.js';
-
+// Discrete GPUs (PassMark catalog)
 export const ALL_DISCRETE_GPUS = [...PASSMARK_GPUS].sort((a, b) => (b.g3dMark || 0) - (a.g3dMark || 0));
-
 export const DISCRETE_GPUS = PASSMARK_GPUS.filter((g) => g.featured);
-
 export { PASSMARK_GPUS };
 
-export const APPLE_SOCS = [
-  // M4 Family
-  { id: 'm4_base_16', name: 'Apple M4 (16 GB)', vramGB: 16, bandwidthGBs: 120, fp16Tflops: 8.6, defaultCap: 0.72 },
-  { id: 'm4_base_24', name: 'Apple M4 (24 GB)', vramGB: 24, bandwidthGBs: 120, fp16Tflops: 8.6, defaultCap: 0.75 },
-  { id: 'm4_pro_24', name: 'Apple M4 Pro (24 GB)', vramGB: 24, bandwidthGBs: 273, fp16Tflops: 17.2, defaultCap: 0.75 },
-  { id: 'm4_pro_48', name: 'Apple M4 Pro (48 GB)', vramGB: 48, bandwidthGBs: 273, fp16Tflops: 17.2, defaultCap: 0.75 },
-  { id: 'm4_pro_64', name: 'Apple M4 Pro (64 GB)', vramGB: 64, bandwidthGBs: 273, fp16Tflops: 17.2, defaultCap: 0.78 },
-  { id: 'm4_max_64', name: 'Apple M4 Max (64 GB)', vramGB: 64, bandwidthGBs: 546, fp16Tflops: 36.8, defaultCap: 0.78 },
-  { id: 'm4_max_128', name: 'Apple M4 Max (128 GB)', vramGB: 128, bandwidthGBs: 546, fp16Tflops: 36.8, defaultCap: 0.80 },
+// CPUs (PassMark catalog)
+export const ALL_CPUS = [...PASSMARK_CPUS].sort((a, b) => (b.cpuMark || 0) - (a.cpuMark || 0));
+export const FEATURED_CPUS = PASSMARK_CPUS.filter((c) => c.featured);
+export const CPU_PROFILES = ALL_CPUS;
+export { PASSMARK_CPUS };
 
-  // M3 Family
-  { id: 'm3_max_64', name: 'Apple M3 Max (64 GB)', vramGB: 64, bandwidthGBs: 400, fp16Tflops: 28.4, defaultCap: 0.78 },
-  { id: 'm3_max_128', name: 'Apple M3 Max (128 GB)', vramGB: 128, bandwidthGBs: 400, fp16Tflops: 28.4, defaultCap: 0.80 },
-  { id: 'm3_ultra_256', name: 'Apple M3 Ultra (256 GB)', vramGB: 256, bandwidthGBs: 819, fp16Tflops: 56.8, defaultCap: 0.82 },
-  { id: 'm3_ultra_512', name: 'Apple M3 Ultra (512 GB)', vramGB: 512, bandwidthGBs: 819, fp16Tflops: 56.8, defaultCap: 0.85 },
+// Apple Silicon (Multi-dimension Device -> Chip -> Memory -> Storage)
+export {
+  APPLE_DEVICES,
+  APPLE_SUPPORT_URL,
+  findAppleDevice,
+  findAppleChip,
+  getAppleChipBandwidth,
+  formatStorageCapacity,
+};
 
-  // M2 & M1 Classics
-  { id: 'm2_max_64', name: 'Apple M2 Max (64 GB)', vramGB: 64, bandwidthGBs: 400, fp16Tflops: 27.0, defaultCap: 0.78 },
-  { id: 'm2_max_96', name: 'Apple M2 Max (96 GB)', vramGB: 96, bandwidthGBs: 400, fp16Tflops: 27.0, defaultCap: 0.80 },
-  { id: 'm2_ultra_192', name: 'Apple M2 Ultra (192 GB)', vramGB: 192, bandwidthGBs: 800, fp16Tflops: 54.0, defaultCap: 0.82 },
-  { id: 'm1_max_64', name: 'Apple M1 Max (64 GB)', vramGB: 64, bandwidthGBs: 400, fp16Tflops: 20.8, defaultCap: 0.75 },
-  { id: 'm1_pro_16', name: 'Apple M1 Pro (16 GB)', vramGB: 16, bandwidthGBs: 200, fp16Tflops: 10.4, defaultCap: 0.72 },
-];
-
+// Expanded Unified APU / AI Mini / Edge / Handheld Catalog
 export const UNIFIED_APUS = [
-  { id: 'strix_halo_64', name: 'AMD Ryzen AI Max+ 395 (64 GB)', vramGB: 64, bandwidthGBs: 256, fp16Tflops: 59, defaultCap: 0.78 },
-  { id: 'strix_halo_128', name: 'AMD Ryzen AI Max+ 395 (128 GB)', vramGB: 128, bandwidthGBs: 256, fp16Tflops: 59, defaultCap: 0.80 },
-  { id: 'dgx_spark_128', name: 'NVIDIA DGX Spark / GB10 (128 GB)', vramGB: 128, bandwidthGBs: 273, fp16Tflops: 125, defaultCap: 0.85 },
-  { id: 'jetson_orin_64', name: 'NVIDIA Jetson AGX Orin (64 GB)', vramGB: 64, bandwidthGBs: 204, fp16Tflops: 68, defaultCap: 0.82 },
-];
+  // AMD Ryzen AI Max (Strix Halo / Gorgon Halo — 256-bit LPDDR5X)
+  { id: 'strix_halo_495_128', name: 'AMD Ryzen AI Max+ 495 (128 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 128, bandwidthGBs: 273, fp16Tflops: 66, defaultCap: 0.80, archNote: 'Radeon 8065S · 256-bit LPDDR5X-8533' },
+  { id: 'strix_halo_495_64', name: 'AMD Ryzen AI Max+ 495 (64 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 64, bandwidthGBs: 273, fp16Tflops: 66, defaultCap: 0.78, archNote: 'Radeon 8065S · 256-bit LPDDR5X-8533' },
+  { id: 'strix_halo_128', name: 'AMD Ryzen AI Max+ 395 (128 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 128, bandwidthGBs: 256, fp16Tflops: 59, defaultCap: 0.80, archNote: 'Radeon 8060S (40 CU) · 256-bit LPDDR5X-8000' },
+  { id: 'strix_halo_64', name: 'AMD Ryzen AI Max+ 395 (64 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 64, bandwidthGBs: 256, fp16Tflops: 59, defaultCap: 0.78, archNote: 'Radeon 8060S (40 CU) · 256-bit LPDDR5X-8000' },
+  { id: 'strix_halo_392_64', name: 'AMD Ryzen AI Max+ 392 (64 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 64, bandwidthGBs: 256, fp16Tflops: 59, defaultCap: 0.78, archNote: 'Radeon 8060S (40 CU) · 256-bit LPDDR5X-8000' },
+  { id: 'strix_halo_390_64', name: 'AMD Ryzen AI Max 390 (64 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 64, bandwidthGBs: 256, fp16Tflops: 47, defaultCap: 0.78, archNote: 'Radeon 8050S (32 CU) · 256-bit LPDDR5X-8000' },
+  { id: 'strix_halo_385_64', name: 'AMD Ryzen AI Max 385 (64 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 64, bandwidthGBs: 256, fp16Tflops: 47, defaultCap: 0.78, archNote: 'Radeon 8050S (32 CU) · 256-bit LPDDR5X-8000' },
+  { id: 'strix_halo_385_32', name: 'AMD Ryzen AI Max 385 (32 GB)', vendorGroup: 'AMD Ryzen AI Max (Halo)', vendor: 'AMD', vramGB: 32, bandwidthGBs: 256, fp16Tflops: 47, defaultCap: 0.75, archNote: 'Radeon 8050S (32 CU) · 256-bit LPDDR5X-8000' },
 
-export const CPU_PROFILES = [
-  { id: 'cpu_consumer_ddr5', name: 'Desktop CPU (Ryzen 9 / Core Ultra, AVX2/512)', fp16Tflops: 3.4 },
-  { id: 'cpu_consumer_ddr4', name: 'Mainstream Desktop / Laptop CPU', fp16Tflops: 1.8 },
-  { id: 'cpu_workstation', name: 'Workstation CPU (Threadripper / Xeon W)', fp16Tflops: 7.5 },
-  { id: 'cpu_server_epyc', name: 'Server CPU (Dual EPYC / Xeon AVX-512 AMX)', fp16Tflops: 16.0 },
+  // AMD Ryzen AI 9 / Strix Point / Hawk Point Laptops & Mini PCs
+  { id: 'amd_hx475_64', name: 'AMD Ryzen AI 9 HX 475 (64 GB)', vendorGroup: 'AMD Ryzen AI & Mini PCs', vendor: 'AMD', vramGB: 64, bandwidthGBs: 136, fp16Tflops: 26, defaultCap: 0.76, archNote: 'Radeon 890M+ (16 CU) · LPDDR5X-8533' },
+  { id: 'amd_hx470_32', name: 'AMD Ryzen AI 9 HX 470 (32 GB)', vendorGroup: 'AMD Ryzen AI & Mini PCs', vendor: 'AMD', vramGB: 32, bandwidthGBs: 128, fp16Tflops: 24, defaultCap: 0.75, archNote: 'Radeon 890M (16 CU) · LPDDR5X-8000' },
+  { id: 'amd_hx375_64', name: 'AMD Ryzen AI 9 HX 375 (64 GB)', vendorGroup: 'AMD Ryzen AI & Mini PCs', vendor: 'AMD', vramGB: 64, bandwidthGBs: 128, fp16Tflops: 23, defaultCap: 0.76, archNote: 'Radeon 890M (16 CU) · LPDDR5X-8000' },
+  { id: 'amd_hx370_32', name: 'AMD Ryzen AI 9 HX 370 (32 GB)', vendorGroup: 'AMD Ryzen AI & Mini PCs', vendor: 'AMD', vramGB: 32, bandwidthGBs: 120, fp16Tflops: 23, defaultCap: 0.75, archNote: 'Radeon 890M (16 CU) · LPDDR5X-7500' },
+  { id: 'amd_ai9_365_32', name: 'AMD Ryzen AI 9 365 (32 GB)', vendorGroup: 'AMD Ryzen AI & Mini PCs', vendor: 'AMD', vramGB: 32, bandwidthGBs: 120, fp16Tflops: 18, defaultCap: 0.75, archNote: 'Radeon 880M (12 CU) · LPDDR5X-7500' },
+  { id: 'amd_8845hs_64', name: 'AMD Ryzen 7 8845HS / 7840HS Mini PC (64 GB)', vendorGroup: 'AMD Ryzen AI & Mini PCs', vendor: 'AMD', vramGB: 64, bandwidthGBs: 90, fp16Tflops: 16.6, defaultCap: 0.75, archNote: 'Radeon 780M (12 CU) · Dual-Ch DDR5-5600' },
+  { id: 'amd_8845hs_32', name: 'AMD Ryzen 7 8845HS / 7840HS Mini PC (32 GB)', vendorGroup: 'AMD Ryzen AI & Mini PCs', vendor: 'AMD', vramGB: 32, bandwidthGBs: 90, fp16Tflops: 16.6, defaultCap: 0.74, archNote: 'Radeon 780M (12 CU) · Dual-Ch DDR5-5600' },
+
+  // NVIDIA AI Desktop Mini & Jetson Edge Modules
+  { id: 'dgx_spark_128', name: 'NVIDIA DGX Spark / GB10 (128 GB)', vendorGroup: 'NVIDIA AI Mini & Jetson', vendor: 'NVIDIA', vramGB: 128, bandwidthGBs: 273, fp16Tflops: 125, defaultCap: 0.85, archNote: 'Blackwell GB10 · 256-bit LPDDR5X-8533' },
+  { id: 'rtx_spark_n1x_128', name: 'NVIDIA RTX Spark N1X (128 GB)', vendorGroup: 'NVIDIA AI Mini & Jetson', vendor: 'NVIDIA', vramGB: 128, bandwidthGBs: 273, fp16Tflops: 118, defaultCap: 0.84, archNote: 'Blackwell N1X (6144 CUDA) · 256-bit LPDDR5X' },
+  { id: 'jetson_thor_128', name: 'NVIDIA Jetson AGX Thor (128 GB)', vendorGroup: 'NVIDIA AI Mini & Jetson', vendor: 'NVIDIA', vramGB: 128, bandwidthGBs: 273, fp16Tflops: 200, defaultCap: 0.85, archNote: 'Blackwell Robotics SoC · 256-bit LPDDR5X' },
+  { id: 'jetson_orin_64', name: 'NVIDIA Jetson AGX Orin (64 GB)', vendorGroup: 'NVIDIA AI Mini & Jetson', vendor: 'NVIDIA', vramGB: 64, bandwidthGBs: 204, fp16Tflops: 68, defaultCap: 0.82, archNote: 'Ampere 2048 CUDA · 256-bit LPDDR5' },
+  { id: 'jetson_orin_32', name: 'NVIDIA Jetson AGX Orin (32 GB)', vendorGroup: 'NVIDIA AI Mini & Jetson', vendor: 'NVIDIA', vramGB: 32, bandwidthGBs: 204, fp16Tflops: 50, defaultCap: 0.80, archNote: 'Ampere 1792 CUDA · 256-bit LPDDR5' },
+  { id: 'jetson_orin_nx_16', name: 'NVIDIA Jetson Orin NX (16 GB)', vendorGroup: 'NVIDIA AI Mini & Jetson', vendor: 'NVIDIA', vramGB: 16, bandwidthGBs: 102, fp16Tflops: 25, defaultCap: 0.78, archNote: 'Ampere 1024 CUDA · 128-bit LPDDR5' },
+  { id: 'jetson_orin_nano_8', name: 'NVIDIA Jetson Orin Nano Super (8 GB)', vendorGroup: 'NVIDIA AI Mini & Jetson', vendor: 'NVIDIA', vramGB: 8, bandwidthGBs: 102, fp16Tflops: 16, defaultCap: 0.75, archNote: 'Ampere 1024 CUDA · 128-bit LPDDR5' },
+
+  // Intel Core Ultra (Panther Lake / Lunar Lake / Arrow Lake)
+  { id: 'intel_ux9_388h_64', name: 'Intel Core Ultra X9 388H (64 GB)', vendorGroup: 'Intel Core Ultra (Arc iGPU)', vendor: 'Intel', vramGB: 64, bandwidthGBs: 154, fp16Tflops: 36, defaultCap: 0.76, archNote: 'Arc Xe3 (12 Xe-Cores) · LPDDR5X-9600' },
+  { id: 'intel_u9_288v_32', name: 'Intel Core Ultra 9 288V Lunar Lake (32 GB)', vendorGroup: 'Intel Core Ultra (Arc iGPU)', vendor: 'Intel', vramGB: 32, bandwidthGBs: 136, fp16Tflops: 33, defaultCap: 0.76, archNote: 'Arc 140V (8 Xe2) · On-Package LPDDR5X-8533' },
+  { id: 'intel_u7_258v_32', name: 'Intel Core Ultra 7 258V Lunar Lake (32 GB)', vendorGroup: 'Intel Core Ultra (Arc iGPU)', vendor: 'Intel', vramGB: 32, bandwidthGBs: 136, fp16Tflops: 31, defaultCap: 0.76, archNote: 'Arc 140V (8 Xe2) · On-Package LPDDR5X-8533' },
+  { id: 'intel_u9_285h_64', name: 'Intel Core Ultra 9 285H (64 GB)', vendorGroup: 'Intel Core Ultra (Arc iGPU)', vendor: 'Intel', vramGB: 64, bandwidthGBs: 134, fp16Tflops: 28, defaultCap: 0.75, archNote: 'Arc 140T (8 Xe+) · LPDDR5X-8400' },
+
+  // Qualcomm Snapdragon X Series
+  { id: 'qcom_x2_extreme_64', name: 'Qualcomm Snapdragon X2 Elite Extreme (64 GB)', vendorGroup: 'Qualcomm Snapdragon X', vendor: 'Qualcomm', vramGB: 64, bandwidthGBs: 228, fp16Tflops: 32, defaultCap: 0.76, archNote: 'Adreno X2 + 80 TOPS NPU · 192-bit LPDDR5X' },
+  { id: 'qcom_x2_elite_32', name: 'Qualcomm Snapdragon X2 Elite (32 GB)', vendorGroup: 'Qualcomm Snapdragon X', vendor: 'Qualcomm', vramGB: 32, bandwidthGBs: 152, fp16Tflops: 22, defaultCap: 0.75, archNote: 'Adreno X2 · 128-bit LPDDR5X-9523' },
+  { id: 'qcom_x_elite_32', name: 'Qualcomm Snapdragon X Elite (32 GB)', vendorGroup: 'Qualcomm Snapdragon X', vendor: 'Qualcomm', vramGB: 32, bandwidthGBs: 135, fp16Tflops: 12, defaultCap: 0.74, archNote: 'Adreno X1 + 45 TOPS NPU · LPDDR5X-8448' },
+
+  // Gaming Handhelds & Compact APUs
+  { id: 'amd_z2_extreme_32', name: 'AMD Ryzen Z2 Extreme Handheld (32 GB)', vendorGroup: 'Handheld & Compact APUs', vendor: 'AMD', vramGB: 32, bandwidthGBs: 128, fp16Tflops: 23, defaultCap: 0.74, archNote: 'Radeon 890M (16 CU) · LPDDR5X-8000' },
+  { id: 'amd_z1_extreme_24', name: 'AMD Ryzen Z1 Extreme / ROG Ally X (24 GB)', vendorGroup: 'Handheld & Compact APUs', vendor: 'AMD', vramGB: 24, bandwidthGBs: 120, fp16Tflops: 16.6, defaultCap: 0.72, archNote: 'Radeon 780M (12 CU) · LPDDR5X-7500' },
+  { id: 'steam_deck_oled_16', name: 'Valve Steam Deck OLED (16 GB)', vendorGroup: 'Handheld & Compact APUs', vendor: 'AMD', vramGB: 16, bandwidthGBs: 102, fp16Tflops: 5.2, defaultCap: 0.70, archNote: 'Sephiroth RDNA2 (8 CU) · LPDDR5-6400' },
 ];
 
 export const RAM_TIERS = [
@@ -137,16 +171,18 @@ export const QUICK_RIG_PRESETS = [
     },
   },
   {
-    id: 'm4_max_128',
-    label: 'MacBook M4 Max',
-    sublabel: '128 GB Unified · 546 GB/s',
+    id: 'm5_max_128',
+    label: 'MacBook Pro M5 Max',
+    sublabel: '128 GB Unified · 614 GB/s',
     config: {
       platform: 'apple',
-      socId: 'm4_max_128',
+      appleDeviceId: 'macbook_pro',
+      appleChipId: 'mbp_m5_max_40',
+      appleStorageGB: 2000,
       gpuCount: 1,
       vramGB: 128,
-      vramBandwidthGBs: 546,
-      gpuTflops: 36.8,
+      vramBandwidthGBs: 614,
+      gpuTflops: 48.0,
       unifiedCap: 0.80,
       backendId: 'mlx',
     },
@@ -170,16 +206,18 @@ export const QUICK_RIG_PRESETS = [
     },
   },
   {
-    id: 'm3_ultra_512',
-    label: 'Mac Studio M3 Ultra',
-    sublabel: '512 GB Unified · 819 GB/s',
+    id: 'm5_ultra_512',
+    label: 'Mac Studio M5 Ultra',
+    sublabel: '512 GB Unified · 1.2 TB/s',
     config: {
       platform: 'apple',
-      socId: 'm3_ultra_512',
+      appleDeviceId: 'mac_studio',
+      appleChipId: 'studio_m5_ultra_80',
+      appleStorageGB: 4000,
       gpuCount: 1,
       vramGB: 512,
-      vramBandwidthGBs: 819,
-      gpuTflops: 56.8,
+      vramBandwidthGBs: 1228,
+      gpuTflops: 96.0,
       unifiedCap: 0.85,
       backendId: 'mlx',
     },

@@ -6,16 +6,22 @@
  */
 
 import {
+  ALL_CPUS,
   ALL_DISCRETE_GPUS,
-  APPLE_SOCS,
+  APPLE_DEVICES,
+  APPLE_SUPPORT_URL,
   BACKENDS,
-  CPU_PROFILES,
   DISCRETE_GPUS,
+  FEATURED_CPUS,
   INTERCONNECTS,
   PLATFORMS,
   QUICK_RIG_PRESETS,
   RAM_TIERS,
   UNIFIED_APUS,
+  findAppleChip,
+  findAppleDevice,
+  formatStorageCapacity,
+  getAppleChipBandwidth,
 } from '../data/hardware.js';
 import {
   CONTEXT_STEPS,
@@ -41,6 +47,9 @@ const state = {
   gpuCatalog: 'featured', // 'featured' | 'passmark'
   passmarkSearch: '',
   passmarkFilter: 'all',
+  cpuCatalog: 'featured', // 'featured' | 'passmark'
+  cpuSearch: '',
+  cpuFilter: 'all',
   activePresetId: 'rtx4090_ws',
   filter: 'all',
   search: '',
@@ -50,9 +59,11 @@ const state = {
   config: {
     platform: 'discrete',
     gpuId: 'rtx4090',
-    socId: 'm4_max_128',
+    appleDeviceId: 'macbook_pro',
+    appleChipId: 'mbp_m5_max_40',
+    appleStorageGB: 2000,
     apuId: 'strix_halo_128',
-    cpuProfileId: 'cpu_consumer_ddr5',
+    cpuProfileId: 'r9_9950x',
     gpuCount: 1,
     vramGB: 24,
     vramBandwidthGBs: 1008,
@@ -82,9 +93,12 @@ const el = {
 
   configModeBadge: document.getElementById('config-mode-badge'),
   modeBtns: document.querySelectorAll('[data-mode]'),
+  presetStrip: document.getElementById('preset-strip'),
+  presetDivider: document.getElementById('preset-divider'),
   presetChips: document.getElementById('preset-chips'),
   platformGrid: document.getElementById('platform-grid'),
 
+  hardwarePresetField: document.getElementById('hardware-preset-field'),
   hardwarePresetLabel: document.getElementById('hardware-preset-label'),
   hardwareSelectWrap: document.getElementById('hardware-select-wrap'),
   hardwarePresetSelect: document.getElementById('hardware-preset-select'),
@@ -99,6 +113,31 @@ const el = {
   passmarkList: document.getElementById('passmark-list'),
   gpuBenchmarkStrip: document.getElementById('gpu-benchmark-strip'),
   gpuBenchmarkStats: document.getElementById('gpu-benchmark-stats'),
+
+  cpuCatalogSwitch: document.getElementById('cpu-catalog-switch'),
+  cpuCatalogFeaturedBtn: document.getElementById('cpu-catalog-featured-btn'),
+  cpuCatalogPassmarkBtn: document.getElementById('cpu-catalog-passmark-btn'),
+  cpuPassmarkPowerBadge: document.getElementById('cpu-passmark-power-badge'),
+  cpuPassmarkPicker: document.getElementById('cpu-passmark-picker'),
+  cpuPassmarkSearch: document.getElementById('cpu-passmark-search'),
+  cpuPassmarkFilters: document.getElementById('cpu-passmark-filters'),
+  cpuPassmarkMatchCount: document.getElementById('cpu-passmark-match-count'),
+  cpuPassmarkList: document.getElementById('cpu-passmark-list'),
+  cpuBenchmarkStrip: document.getElementById('cpu-benchmark-strip'),
+  cpuBenchmarkStats: document.getElementById('cpu-benchmark-stats'),
+
+  apuSpecStrip: document.getElementById('apu-spec-strip'),
+  apuSpecStats: document.getElementById('apu-spec-stats'),
+  apuTflopsBadge: document.getElementById('apu-tflops-badge'),
+
+  appleConfigurator: document.getElementById('apple-configurator'),
+  appleDeviceSelect: document.getElementById('apple-device-select'),
+  appleChipSelect: document.getElementById('apple-chip-select'),
+  appleMemorySelect: document.getElementById('apple-memory-select'),
+  appleStorageSelect: document.getElementById('apple-storage-select'),
+  appleSpecStats: document.getElementById('apple-spec-stats'),
+  appleSupportLink: document.getElementById('apple-support-link'),
+
   simpleRamField: document.getElementById('simple-ram-field'),
   simpleRamSelect: document.getElementById('simple-ram-select'),
 
@@ -278,7 +317,9 @@ function serializeConfigToHash() {
     params.set('rt', c.ramTierId);
     params.set('ic', c.interconnectId);
   } else if (c.platform === 'apple') {
-    params.set('soc', c.socId);
+    params.set('adev', c.appleDeviceId);
+    params.set('achip', c.appleChipId);
+    params.set('ssd', String(c.appleStorageGB));
     params.set('vram', String(c.vramGB));
     params.set('bw', String(c.vramBandwidthGBs));
     params.set('cap', String(Math.round(c.unifiedCap * 100)));
@@ -329,15 +370,18 @@ function hydrateFromHash() {
       }
     }
   }
-  if (params.get('soc')) {
-    c.socId = params.get('soc');
-    const preset = findHardwarePreset('apple', c.socId);
-    if (preset) {
-      c.vramGB = preset.vramGB;
-      c.vramBandwidthGBs = preset.bandwidthGBs;
-      c.gpuTflops = preset.fp16Tflops;
-      c.unifiedCap = preset.defaultCap;
-    }
+  if (params.get('adev') || params.get('achip')) {
+    const dev = findAppleDevice(params.get('adev') || c.appleDeviceId);
+    const chip = findAppleChip(dev.id, params.get('achip') || dev.chips[0].id);
+    c.appleDeviceId = dev.id;
+    c.appleChipId = chip.id;
+    const reqMem = Number(params.get('vram'));
+    c.vramGB = chip.memoryOptionsGB.includes(reqMem) ? reqMem : chip.defaultMemoryGB;
+    const reqSsd = Number(params.get('ssd'));
+    c.appleStorageGB = chip.storageOptionsGB.includes(reqSsd) ? reqSsd : chip.defaultStorageGB;
+    c.vramBandwidthGBs = getAppleChipBandwidth(chip, c.vramGB);
+    c.gpuTflops = chip.fp16Tflops;
+    c.unifiedCap = chip.defaultCap;
   }
   if (params.get('apu')) {
     c.apuId = params.get('apu');
@@ -349,7 +393,18 @@ function hydrateFromHash() {
       c.unifiedCap = preset.defaultCap;
     }
   }
-  if (params.get('cpu')) c.cpuProfileId = params.get('cpu');
+  if (params.get('cpu')) {
+    const cpu = findHardwarePreset('cpu', params.get('cpu'));
+    if (cpu) {
+      c.cpuProfileId = cpu.id;
+      const rt = findRamTier(cpu.defaultRamTierId);
+      c.ramTierId = rt.id;
+      c.ramBandwidthGBs = rt.bandwidthGBs;
+      if (!cpu.featured) {
+        state.cpuCatalog = 'passmark';
+      }
+    }
+  }
 
   if (params.get('n')) c.gpuCount = Math.max(1, Math.min(8, Number(params.get('n')) || 1));
   if (params.get('vram')) c.vramGB = Math.max(4, Math.min(512, Number(params.get('vram')) || c.vramGB));
@@ -392,6 +447,16 @@ function populateStaticOptions() {
   el.catalogFeaturedBtn.textContent = `Featured (${DISCRETE_GPUS.length})`;
   el.catalogPassmarkBtn.textContent = `PassMark List (${ALL_DISCRETE_GPUS.length})`;
   el.passmarkPowerBadge.textContent = `PassMark List (${ALL_DISCRETE_GPUS.length})`;
+
+  // Dynamic CPU catalog tab counts
+  el.cpuCatalogFeaturedBtn.textContent = `Featured (${FEATURED_CPUS.length})`;
+  el.cpuCatalogPassmarkBtn.textContent = `PassMark List (${ALL_CPUS.length})`;
+  el.cpuPassmarkPowerBadge.textContent = `PassMark List (${ALL_CPUS.length})`;
+
+  // Apple Silicon Device Types
+  el.appleDeviceSelect.innerHTML = APPLE_DEVICES.map(
+    (d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`
+  ).join('');
 
   // Quick Rig Presets
   el.presetChips.innerHTML = QUICK_RIG_PRESETS.map(
@@ -460,25 +525,98 @@ function populateHardwarePresetSelect() {
         )
         .join('');
     el.hardwarePresetSelect.value = state.config.gpuId;
-  } else if (p === 'apple') {
-    el.hardwarePresetLabel.textContent = 'Apple Silicon Chip';
-    el.hardwarePresetSelect.innerHTML = APPLE_SOCS.map(
-      (s) => `<option value="${s.id}">${escapeHtml(s.name)} — ${s.bandwidthGBs} GB/s</option>`
-    ).join('');
-    el.hardwarePresetSelect.value = state.config.socId;
   } else if (p === 'apu') {
-    el.hardwarePresetLabel.textContent = 'Unified APU / AI Mini';
-    el.hardwarePresetSelect.innerHTML = UNIFIED_APUS.map(
-      (a) => `<option value="${a.id}">${escapeHtml(a.name)} — ${a.bandwidthGBs} GB/s</option>`
-    ).join('');
+    el.hardwarePresetLabel.textContent = `Unified APU / AI Mini (${UNIFIED_APUS.length})`;
+    const groups = new Map();
+    UNIFIED_APUS.forEach((a) => {
+      const key = a.vendorGroup || a.vendor || 'Other';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(a);
+    });
+    el.hardwarePresetSelect.innerHTML = Array.from(groups.entries())
+      .map(
+        ([groupName, list]) =>
+          `<optgroup label="${escapeHtml(groupName)}">${list
+            .map(
+              (a) =>
+                `<option value="${a.id}">${escapeHtml(a.name)} — ${a.bandwidthGBs} GB/s</option>`
+            )
+            .join('')}</optgroup>`
+      )
+      .join('');
     el.hardwarePresetSelect.value = state.config.apuId;
-  } else {
-    el.hardwarePresetLabel.textContent = 'CPU Class';
-    el.hardwarePresetSelect.innerHTML = CPU_PROFILES.map(
-      (c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`
-    ).join('');
+  } else if (p === 'cpu') {
+    el.hardwarePresetLabel.textContent = 'CPU Model';
+    const groups = { AMD: [], Intel: [], ARM: [] };
+    FEATURED_CPUS.forEach((c) => {
+      if (!groups[c.vendor]) groups[c.vendor] = [];
+      groups[c.vendor].push(c);
+    });
+
+    const activeCpu = findHardwarePreset('cpu', state.config.cpuProfileId);
+    const extraGroup = activeCpu && !activeCpu.featured
+      ? `<optgroup label="Selected from PassMark List"><option value="${activeCpu.id}">${escapeHtml(activeCpu.name)} (${activeCpu.cores}C · ${formatInt(activeCpu.cpuMark)} Mark)</option></optgroup>`
+      : '';
+
+    el.hardwarePresetSelect.innerHTML =
+      extraGroup +
+      Object.entries(groups)
+        .filter(([, list]) => list.length > 0)
+        .map(
+          ([vendor, list]) =>
+            `<optgroup label="${vendor}">${list
+              .map(
+                (c) =>
+                  `<option value="${c.id}">${escapeHtml(c.name)} (${c.cores}C · ${formatInt(c.cpuMark)})</option>`
+              )
+              .join('')}</optgroup>`
+        )
+        .join('');
     el.hardwarePresetSelect.value = state.config.cpuProfileId;
   }
+}
+
+function populateAppleConfigurator() {
+  const c = state.config;
+  const device = findAppleDevice(c.appleDeviceId);
+  const chip = findAppleChip(device.id, c.appleChipId);
+
+  el.appleDeviceSelect.value = device.id;
+
+  el.appleChipSelect.innerHTML = device.chips
+    .map(
+      (ch) => `<option value="${ch.id}">${escapeHtml(ch.label)}</option>`
+    )
+    .join('');
+  el.appleChipSelect.value = chip.id;
+
+  // Unified Memory dropdown (official options for this Device + Chip)
+  const memOptions = chip.memoryOptionsGB;
+  const activeMem = memOptions.includes(c.vramGB) ? c.vramGB : chip.defaultMemoryGB;
+  el.appleMemorySelect.innerHTML = memOptions
+    .map((gb) => {
+      const bw = getAppleChipBandwidth(chip, gb);
+      const bwNote = chip.bandwidthByMemoryGB ? ` · ${bw} GB/s` : '';
+      return `<option value="${gb}">${gb} GB Unified${bwNote}</option>`;
+    })
+    .join('');
+  el.appleMemorySelect.value = String(activeMem);
+
+  // Storage (SSD) dropdown (official options for this Device + Chip)
+  const ssdOptions = chip.storageOptionsGB;
+  const activeSsd = ssdOptions.includes(c.appleStorageGB) ? c.appleStorageGB : chip.defaultStorageGB;
+  c.appleStorageGB = activeSsd;
+  el.appleStorageSelect.innerHTML = ssdOptions
+    .map((gb) => `<option value="${gb}">${escapeHtml(formatStorageCapacity(gb))}</option>`)
+    .join('');
+  el.appleStorageSelect.value = String(activeSsd);
+
+  // Apple Spec Readout Strip
+  const bwStr = c.vramBandwidthGBs >= 1000
+    ? `${(c.vramBandwidthGBs / 1000).toFixed(2)} TB/s`
+    : `${formatInt(c.vramBandwidthGBs)} GB/s`;
+  el.appleSpecStats.textContent = `${chip.cpuCores}C CPU · ${chip.gpuCores}C GPU · ${bwStr} · ${formatStorageCapacity(activeSsd)}`;
+  el.appleSupportLink.href = device.supportUrl || APPLE_SUPPORT_URL;
 }
 
 function renderPassmarkList() {
@@ -532,6 +670,58 @@ function renderPassmarkList() {
     .join('');
 }
 
+function renderCpuPassmarkList() {
+  const q = state.cpuSearch.trim().toLowerCase();
+  const f = state.cpuFilter;
+
+  const filtered = ALL_CPUS.filter((c) => {
+    if (f !== 'all') {
+      if (f === 'AMD' || f === 'Intel' || f === 'ARM') {
+        if (c.vendor !== f) return false;
+      } else if (c.category !== f) {
+        return false;
+      }
+    }
+    if (q) {
+      const hay = `${c.name} ${c.vendor} ${c.category} ${c.cores}c ${c.cores} core`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  el.cpuPassmarkMatchCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'CPU' : 'CPUs'}`;
+
+  if (filtered.length === 0) {
+    el.cpuPassmarkList.innerHTML = `<div class="pm-empty">No CPUs match "${escapeHtml(state.cpuSearch)}".</div>`;
+    return;
+  }
+
+  el.cpuPassmarkList.innerHTML = filtered
+    .map((c) => {
+      const selected = c.id === state.config.cpuProfileId;
+      const ramTier = findRamTier(c.defaultRamTierId);
+      return `
+        <button type="button" class="pm-gpu-item ${selected ? 'selected' : ''}" role="option" aria-selected="${selected}" data-pm-cpu-id="${c.id}">
+          <div class="pm-gpu-main">
+            <span class="pm-gpu-name">${escapeHtml(c.name)}</span>
+            <span class="pm-gpu-specs">
+              <span>${c.cores}C</span>
+              <span>·</span>
+              <span>~${ramTier.bandwidthGBs} GB/s RAM</span>
+              <span>·</span>
+              <span>${escapeHtml(c.category)}</span>
+            </span>
+          </div>
+          <div class="pm-gpu-score">
+            <span class="pm-g3d-val">${formatInt(c.cpuMark)}</span>
+            <span class="pm-g3d-lbl">Mark</span>
+          </div>
+        </button>
+      `;
+    })
+    .join('');
+}
+
 function updateGpuBenchmarkStrip() {
   const isDiscrete = state.config.platform === 'discrete';
   el.gpuBenchmarkStrip.hidden = !isDiscrete;
@@ -548,6 +738,33 @@ function updateGpuBenchmarkStrip() {
   el.gpuBenchmarkStats.textContent = parts.join(' · ');
 }
 
+function updateCpuBenchmarkStrip() {
+  const isCpuOnly = state.config.platform === 'cpu';
+  el.cpuBenchmarkStrip.hidden = !isCpuOnly;
+  if (!isCpuOnly) return;
+
+  const cpu = findHardwarePreset('cpu', state.config.cpuProfileId);
+  if (!cpu) {
+    el.cpuBenchmarkStrip.hidden = true;
+    return;
+  }
+  el.cpuBenchmarkStats.textContent = `CPU Mark: ${formatInt(cpu.cpuMark)} · ${cpu.cores}C · ${cpu.category}`;
+}
+
+function updateApuSpecStrip() {
+  const isApu = state.config.platform === 'apu';
+  el.apuSpecStrip.hidden = !isApu;
+  if (!isApu) return;
+
+  const apu = findHardwarePreset('apu', state.config.apuId);
+  if (!apu) {
+    el.apuSpecStrip.hidden = true;
+    return;
+  }
+  el.apuSpecStats.textContent = apu.archNote || `${apu.vendor} Unified · ${apu.bandwidthGBs} GB/s`;
+  el.apuTflopsBadge.textContent = `${apu.fp16Tflops} TFLOPS`;
+}
+
 // ============================================================================
 // Sync Configurator Controls to State
 // ============================================================================
@@ -557,7 +774,9 @@ function syncConfiguratorUI() {
   const mode = state.mode;
   const isSimple = mode === 'simple';
   const isPower = mode === 'power';
-  const isUnified = c.platform === 'apple' || c.platform === 'apu';
+  const isApple = c.platform === 'apple';
+  const isApu = c.platform === 'apu';
+  const isUnified = isApple || isApu;
   const isDiscrete = c.platform === 'discrete';
   const isCpuOnly = c.platform === 'cpu';
 
@@ -570,6 +789,10 @@ function syncConfiguratorUI() {
     btn.setAttribute('aria-selected', String(active));
   });
 
+  // Drop Quick Rig Presets in Power User mode; keep visible in Simple & Hybrid
+  el.presetStrip.hidden = isPower;
+  el.presetDivider.hidden = isPower;
+
   // Preset chips active highlight
   el.presetChips.querySelectorAll('.preset-chip').forEach((chip) => {
     chip.classList.toggle('active', chip.dataset.presetId === state.activePresetId);
@@ -580,23 +803,43 @@ function syncConfiguratorUI() {
     btn.classList.toggle('active', btn.dataset.platformId === c.platform);
   });
 
-  // GPU Catalog Switcher & Picker Visibility (Discrete GPU only)
-  // Power mode drops the Featured section and opens the full searchable PassMark catalog directly.
-  const usePassmark = isDiscrete && (isPower || state.gpuCatalog === 'passmark');
-  el.gpuCatalogSwitch.hidden = !isDiscrete || isPower;
-  el.passmarkPowerBadge.hidden = !(isDiscrete && isPower);
-  el.catalogFeaturedBtn.classList.toggle('active', !usePassmark);
-  el.catalogFeaturedBtn.setAttribute('aria-selected', String(!usePassmark));
-  el.catalogPassmarkBtn.classList.toggle('active', usePassmark);
-  el.catalogPassmarkBtn.setAttribute('aria-selected', String(usePassmark));
-  el.hardwareSelectWrap.hidden = usePassmark;
-  el.passmarkPicker.hidden = !usePassmark;
+  // Apple Silicon Multi-Dimension Configurator vs Standard Hardware Preset Field
+  el.hardwarePresetField.hidden = isApple;
+  el.appleConfigurator.hidden = !isApple;
 
-  populateHardwarePresetSelect();
-  if (usePassmark) {
-    renderPassmarkList();
+  if (isApple) {
+    populateAppleConfigurator();
+  } else {
+    // GPU Catalog Switcher & Picker Visibility (Discrete GPU only)
+    // Power mode drops the Featured section and opens the full searchable PassMark catalog directly.
+    const useGpuPassmark = isDiscrete && (isPower || state.gpuCatalog === 'passmark');
+    el.gpuCatalogSwitch.hidden = !isDiscrete || isPower;
+    el.passmarkPowerBadge.hidden = !(isDiscrete && isPower);
+    el.catalogFeaturedBtn.classList.toggle('active', !useGpuPassmark);
+    el.catalogFeaturedBtn.setAttribute('aria-selected', String(!useGpuPassmark));
+    el.catalogPassmarkBtn.classList.toggle('active', useGpuPassmark);
+    el.catalogPassmarkBtn.setAttribute('aria-selected', String(useGpuPassmark));
+    el.passmarkPicker.hidden = !useGpuPassmark;
+
+    // CPU Catalog Switcher & Picker Visibility (CPU Only)
+    const useCpuPassmark = isCpuOnly && (isPower || state.cpuCatalog === 'passmark');
+    el.cpuCatalogSwitch.hidden = !isCpuOnly || isPower;
+    el.cpuPassmarkPowerBadge.hidden = !(isCpuOnly && isPower);
+    el.cpuCatalogFeaturedBtn.classList.toggle('active', !useCpuPassmark);
+    el.cpuCatalogFeaturedBtn.setAttribute('aria-selected', String(!useCpuPassmark));
+    el.cpuCatalogPassmarkBtn.classList.toggle('active', useCpuPassmark);
+    el.cpuCatalogPassmarkBtn.setAttribute('aria-selected', String(useCpuPassmark));
+    el.cpuPassmarkPicker.hidden = !useCpuPassmark;
+
+    el.hardwareSelectWrap.hidden = useGpuPassmark || useCpuPassmark;
+
+    populateHardwarePresetSelect();
+    if (useGpuPassmark) renderPassmarkList();
+    if (useCpuPassmark) renderCpuPassmarkList();
+    updateGpuBenchmarkStrip();
+    updateCpuBenchmarkStrip();
+    updateApuSpecStrip();
   }
-  updateGpuBenchmarkStrip();
 
   // Mode visibility
   el.hybridControls.hidden = isSimple;
@@ -686,9 +929,14 @@ function renderSummary(summary) {
   el.summaryTierPill.textContent = summary.tierName;
 
   if (hw.isCpuOnly) {
-    el.summaryPoolMeta.textContent = `${hw.rawSystemRamGB} GB System RAM (${hw.usableSystemRamGB.toFixed(0)} GB usable)`;
+    const cpu = findHardwarePreset('cpu', state.config.cpuProfileId);
+    const cpuShort = cpu ? `${cpu.cores}C CPU · ` : '';
+    el.summaryPoolMeta.textContent = `${cpuShort}${hw.rawSystemRamGB} GB System RAM (${hw.usableSystemRamGB.toFixed(0)} GB usable)`;
   } else if (hw.isUnified) {
-    el.summaryPoolMeta.textContent = `${hw.rawFastMemGB} GB Unified (${hw.usableFastMemGB.toFixed(0)} GB usable GPU pool)`;
+    const ssdStr = state.config.platform === 'apple' && state.config.appleStorageGB
+      ? ` · ${formatStorageCapacity(state.config.appleStorageGB)}`
+      : '';
+    el.summaryPoolMeta.textContent = `${hw.rawFastMemGB} GB Unified (${hw.usableFastMemGB.toFixed(0)} GB usable)${ssdStr}`;
   } else {
     const gpuStr = hw.gpuCount > 1 ? `${hw.gpuCount}× ${state.config.vramGB} GB = ${hw.rawFastMemGB} GB VRAM` : `${hw.rawFastMemGB} GB VRAM`;
     el.summaryPoolMeta.textContent = `${gpuStr} · ${hw.rawSystemRamGB} GB System RAM`;
@@ -959,6 +1207,24 @@ function applyQuickPreset(presetId) {
   renderAll();
 }
 
+function applyAppleSelection(deviceId, chipId, memoryGB, storageGB) {
+  const device = findAppleDevice(deviceId);
+  const chip = findAppleChip(device.id, chipId);
+  const mem = chip.memoryOptionsGB.includes(memoryGB) ? memoryGB : chip.defaultMemoryGB;
+  const ssd = chip.storageOptionsGB.includes(storageGB) ? storageGB : chip.defaultStorageGB;
+  const bw = getAppleChipBandwidth(chip, mem);
+  const cap = mem <= 8 ? 0.68 : mem >= 256 ? 0.85 : chip.defaultCap;
+
+  state.config.appleDeviceId = device.id;
+  state.config.appleChipId = chip.id;
+  state.config.vramGB = mem;
+  state.config.appleStorageGB = ssd;
+  state.config.vramBandwidthGBs = bw;
+  state.config.gpuTflops = chip.fp16Tflops;
+  state.config.unifiedCap = cap;
+  state.config.gpuCount = 1;
+}
+
 function switchPlatform(platformId) {
   if (!PLATFORMS[platformId]) return;
   state.config.platform = platformId;
@@ -969,14 +1235,15 @@ function switchPlatform(platformId) {
     state.config.vramGB = gpu.vramGB;
     state.config.vramBandwidthGBs = gpu.bandwidthGBs;
     state.config.gpuTflops = gpu.fp16Tflops;
+    if (state.config.gpuCount < 1) state.config.gpuCount = 1;
     if (state.config.backendId === 'mlx') state.config.backendId = 'llamacpp';
   } else if (platformId === 'apple') {
-    const soc = findHardwarePreset('apple', state.config.socId);
-    state.config.vramGB = soc.vramGB;
-    state.config.vramBandwidthGBs = soc.bandwidthGBs;
-    state.config.gpuTflops = soc.fp16Tflops;
-    state.config.unifiedCap = soc.defaultCap;
-    state.config.gpuCount = 1;
+    applyAppleSelection(
+      state.config.appleDeviceId,
+      state.config.appleChipId,
+      state.config.vramGB,
+      state.config.appleStorageGB
+    );
     state.config.backendId = 'mlx';
   } else if (platformId === 'apu') {
     const apu = findHardwarePreset('apu', state.config.apuId);
@@ -988,6 +1255,12 @@ function switchPlatform(platformId) {
     if (state.config.backendId === 'mlx') state.config.backendId = 'llamacpp';
   } else if (platformId === 'cpu') {
     state.config.gpuCount = 0;
+    const cpu = findHardwarePreset('cpu', state.config.cpuProfileId);
+    if (cpu && cpu.defaultRamTierId) {
+      const rt = findRamTier(cpu.defaultRamTierId);
+      state.config.ramTierId = rt.id;
+      state.config.ramBandwidthGBs = rt.bandwidthGBs;
+    }
     if (state.config.backendId === 'mlx' || state.config.backendId === 'exllamav2') {
       state.config.backendId = 'llamacpp';
     }
@@ -1007,6 +1280,21 @@ function selectDiscreteGpu(gpuId) {
     state.config.gpuTflops = gpu.fp16Tflops;
     if (gpu.nvlink && state.config.gpuCount > 1) {
       state.config.interconnectId = 'nvlink';
+    }
+  }
+  syncConfiguratorUI();
+  renderAll();
+}
+
+function selectCpu(cpuId) {
+  state.activePresetId = null;
+  const cpu = findHardwarePreset('cpu', cpuId);
+  if (cpu) {
+    state.config.cpuProfileId = cpu.id;
+    if (cpu.defaultRamTierId) {
+      const rt = findRamTier(cpu.defaultRamTierId);
+      state.config.ramTierId = rt.id;
+      state.config.ramBandwidthGBs = rt.bandwidthGBs;
     }
   }
   syncConfiguratorUI();
@@ -1073,13 +1361,13 @@ function bindEvents() {
     }
   });
 
-  // PassMark Search Input
+  // PassMark GPU Search Input
   el.passmarkSearch.addEventListener('input', (e) => {
     state.passmarkSearch = e.target.value;
     renderPassmarkList();
   });
 
-  // PassMark Vendor / Category Filter Chips
+  // PassMark GPU Vendor / Category Filter Chips
   el.passmarkFilters.addEventListener('click', (e) => {
     const chip = e.target.closest('[data-pm-filter]');
     if (!chip) return;
@@ -1095,7 +1383,83 @@ function bindEvents() {
     selectDiscreteGpu(item.dataset.pmGpuId);
   });
 
-  // Hardware Preset Dropdown
+  // CPU Catalog Switcher (Featured vs PassMark List)
+  el.cpuCatalogSwitch.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cpu-catalog]');
+    if (!btn) return;
+    state.cpuCatalog = btn.dataset.cpuCatalog;
+    syncConfiguratorUI();
+    if (state.cpuCatalog === 'passmark') {
+      el.cpuPassmarkSearch.focus();
+    }
+  });
+
+  // PassMark CPU Search Input
+  el.cpuPassmarkSearch.addEventListener('input', (e) => {
+    state.cpuSearch = e.target.value;
+    renderCpuPassmarkList();
+  });
+
+  // PassMark CPU Vendor / Category Filter Chips
+  el.cpuPassmarkFilters.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-cpu-filter]');
+    if (!chip) return;
+    state.cpuFilter = chip.dataset.cpuFilter;
+    el.cpuPassmarkFilters.querySelectorAll('.pm-chip').forEach((c) => c.classList.toggle('active', c === chip));
+    renderCpuPassmarkList();
+  });
+
+  // PassMark CPU List Selection
+  el.cpuPassmarkList.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-pm-cpu-id]');
+    if (!item) return;
+    selectCpu(item.dataset.pmCpuId);
+  });
+
+  // Apple Silicon Multi-Dimension Selectors (Device -> Chip -> Memory -> Storage)
+  el.appleDeviceSelect.addEventListener('change', (e) => {
+    state.activePresetId = null;
+    const device = findAppleDevice(e.target.value);
+    const firstChip = device.chips[0];
+    applyAppleSelection(device.id, firstChip.id, firstChip.defaultMemoryGB, firstChip.defaultStorageGB);
+    syncConfiguratorUI();
+    renderAll();
+  });
+
+  el.appleChipSelect.addEventListener('change', (e) => {
+    state.activePresetId = null;
+    applyAppleSelection(
+      state.config.appleDeviceId,
+      e.target.value,
+      state.config.vramGB,
+      state.config.appleStorageGB
+    );
+    syncConfiguratorUI();
+    renderAll();
+  });
+
+  el.appleMemorySelect.addEventListener('change', (e) => {
+    state.activePresetId = null;
+    const memGB = Number(e.target.value);
+    applyAppleSelection(
+      state.config.appleDeviceId,
+      state.config.appleChipId,
+      memGB,
+      state.config.appleStorageGB
+    );
+    syncConfiguratorUI();
+    renderAll();
+  });
+
+  el.appleStorageSelect.addEventListener('change', (e) => {
+    state.activePresetId = null;
+    const ssdGB = Number(e.target.value);
+    state.config.appleStorageGB = ssdGB;
+    syncConfiguratorUI();
+    renderAll();
+  });
+
+  // Hardware Preset Dropdown (Discrete Featured / Unified APU / CPU Featured)
   el.hardwarePresetSelect.addEventListener('change', (e) => {
     const val = e.target.value;
     state.activePresetId = null;
@@ -1103,13 +1467,6 @@ function bindEvents() {
     if (p === 'discrete') {
       selectDiscreteGpu(val);
       return;
-    } else if (p === 'apple') {
-      state.config.socId = val;
-      const soc = findHardwarePreset('apple', val);
-      state.config.vramGB = soc.vramGB;
-      state.config.vramBandwidthGBs = soc.bandwidthGBs;
-      state.config.gpuTflops = soc.fp16Tflops;
-      state.config.unifiedCap = soc.defaultCap;
     } else if (p === 'apu') {
       state.config.apuId = val;
       const apu = findHardwarePreset('apu', val);
@@ -1117,8 +1474,9 @@ function bindEvents() {
       state.config.vramBandwidthGBs = apu.bandwidthGBs;
       state.config.gpuTflops = apu.fp16Tflops;
       state.config.unifiedCap = apu.defaultCap;
-    } else {
-      state.config.cpuProfileId = val;
+    } else if (p === 'cpu') {
+      selectCpu(val);
+      return;
     }
     syncConfiguratorUI();
     renderAll();

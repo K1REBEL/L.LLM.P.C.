@@ -78,13 +78,13 @@
         </button>
       </div>
 
-      <!-- Quick Rig Presets -->
-      <div class="preset-strip">
+      <!-- Quick Rig Presets (Hidden in Power mode) -->
+      <div id="preset-strip" class="preset-strip">
         <span class="section-micro-label">Quick Rig Presets</span>
         <div id="preset-chips" class="preset-chips"></div>
       </div>
 
-      <div class="control-divider"></div>
+      <div id="preset-divider" class="control-divider"></div>
 
       <!-- Core Hardware Selection (Visible in All Modes) -->
       <div class="control-group">
@@ -93,7 +93,7 @@
           <div id="platform-grid" class="platform-grid" role="group" aria-label="Platform Architecture"></div>
         </div>
 
-        <!-- Preset Dropdown & PassMark Catalog Switcher (Discrete GPU / Apple Silicon / Unified APU / CPU) -->
+        <!-- Discrete GPU / Unified APU / CPU Dropdown & PassMark Catalog Switcher -->
         <div class="field" id="hardware-preset-field">
           <div class="field-row">
             <label for="hardware-preset-select" id="hardware-preset-label" class="field-label">GPU Model</label>
@@ -106,13 +106,23 @@
               </button>
             </div>
             <span id="passmark-power-badge" class="panel-meta mono" hidden>PassMark List (242)</span>
+
+            <div id="cpu-catalog-switch" class="catalog-switch" role="tablist" aria-label="CPU Catalog Source" hidden>
+              <button type="button" id="cpu-catalog-featured-btn" class="catalog-tab active" role="tab" data-cpu-catalog="featured" aria-selected="true">
+                Featured (38)
+              </button>
+              <button type="button" id="cpu-catalog-passmark-btn" class="catalog-tab" role="tab" data-cpu-catalog="passmark" aria-selected="false">
+                PassMark List (257)
+              </button>
+            </div>
+            <span id="cpu-passmark-power-badge" class="panel-meta mono" hidden>PassMark List (257)</span>
           </div>
 
           <div id="hardware-select-wrap" class="select-wrap">
             <select id="hardware-preset-select" class="select-input"></select>
           </div>
 
-          <!-- Searchable PassMark Video Card Picker (shown when PassMark List tab is active) -->
+          <!-- Searchable PassMark Video Card Picker -->
           <div id="passmark-picker" class="passmark-picker" hidden>
             <div class="passmark-search-row">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -146,6 +156,41 @@
             <div id="passmark-list" class="passmark-list" role="listbox" aria-label="PassMark Video Cards"></div>
           </div>
 
+          <!-- Searchable PassMark CPU Picker (CPU Only platform) -->
+          <div id="cpu-passmark-picker" class="passmark-picker" hidden>
+            <div class="passmark-search-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                type="search"
+                id="cpu-passmark-search"
+                class="text-input passmark-search-input"
+                placeholder="Search PassMark CPUs (e.g. 9950X, EPYC 9655, 285K, Xeon)…"
+                aria-label="Search PassMark CPU list"
+              />
+            </div>
+
+            <div id="cpu-passmark-filters" class="passmark-filters" role="group" aria-label="Filter PassMark CPUs">
+              <button type="button" class="pm-chip active" data-cpu-filter="all">All</button>
+              <button type="button" class="pm-chip" data-cpu-filter="AMD">AMD</button>
+              <button type="button" class="pm-chip" data-cpu-filter="Intel">Intel</button>
+              <button type="button" class="pm-chip" data-cpu-filter="ARM">ARM</button>
+              <button type="button" class="pm-chip" data-cpu-filter="Desktop">Desktop</button>
+              <button type="button" class="pm-chip" data-cpu-filter="Laptop">Laptop</button>
+              <button type="button" class="pm-chip" data-cpu-filter="Workstation">Workstation</button>
+              <button type="button" class="pm-chip" data-cpu-filter="Server">Server</button>
+            </div>
+
+            <div class="passmark-list-meta">
+              <span id="cpu-passmark-match-count" class="mono">168 CPUs</span>
+              <span class="mono">Sorted by CPU Mark</span>
+            </div>
+
+            <div id="cpu-passmark-list" class="passmark-list" role="listbox" aria-label="PassMark CPUs"></div>
+          </div>
+
           <!-- Selected GPU PassMark Benchmark Readout -->
           <div id="gpu-benchmark-strip" class="benchmark-strip">
             <span id="gpu-benchmark-stats" class="mono">PassMark G3D: 38,016 · Compute: 25,948</span>
@@ -156,6 +201,72 @@
               class="benchmark-source-link"
               title="Open PassMark Video Card List"
             >PassMark ↗</a>
+          </div>
+
+          <!-- Selected CPU PassMark Benchmark Readout -->
+          <div id="cpu-benchmark-strip" class="benchmark-strip" hidden>
+            <span id="cpu-benchmark-stats" class="mono">CPU Mark: 65,680 · 16C · Desktop</span>
+            <a
+              href="https://www.cpubenchmark.net/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="benchmark-source-link"
+              title="Open PassMark CPU Benchmarks"
+            >PassMark CPU ↗</a>
+          </div>
+
+          <!-- Selected Unified APU Spec Readout -->
+          <div id="apu-spec-strip" class="benchmark-strip" hidden>
+            <span id="apu-spec-stats" class="mono">Radeon 8060S (40 CU) · 256 GB/s</span>
+            <span id="apu-tflops-badge" class="mono" style="color: var(--ink-muted);">59 TFLOPS</span>
+          </div>
+        </div>
+
+        <!-- Apple Silicon Multi-Dimension Configurator (Device -> Chip -> Memory -> Storage) -->
+        <div id="apple-configurator" class="apple-configurator" hidden>
+          <div class="field">
+            <div class="field-row">
+              <label for="apple-device-select" class="field-label">Device Type</label>
+              <span class="panel-meta mono">Apple Silicon</span>
+            </div>
+            <div class="select-wrap">
+              <select id="apple-device-select" class="select-input"></select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="apple-chip-select" class="field-label">Apple Silicon Chip</label>
+            <div class="select-wrap">
+              <select id="apple-chip-select" class="select-input"></select>
+            </div>
+          </div>
+
+          <div class="apple-spec-grid">
+            <div class="field">
+              <label for="apple-memory-select" class="field-label">Unified Memory</label>
+              <div class="select-wrap">
+                <select id="apple-memory-select" class="select-input"></select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="apple-storage-select" class="field-label">Storage (SSD)</label>
+              <div class="select-wrap">
+                <select id="apple-storage-select" class="select-input"></select>
+              </div>
+            </div>
+          </div>
+
+          <div id="apple-spec-strip" class="benchmark-strip">
+            <span id="apple-spec-stats" class="mono">18C CPU · 40C GPU · 614 GB/s · 2 TB SSD</span>
+            <a
+              id="apple-support-link"
+              href="https://support.apple.com/en-eg/116943"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="benchmark-source-link"
+              title="Apple Support — Mac computers with Apple silicon"
+            >Apple Specs ↗</a>
           </div>
         </div>
 
