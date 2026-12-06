@@ -5,6 +5,7 @@ A zero-dependency, single-page web application that calculates how well any comp
 ## Features
 
 - **Dual Precision Themes**: Switch seamlessly between **Lab Light** (warm technical alabaster & signal vermilion) and **Silicon Dark** (matte anodized charcoal & phosphor amber).
+- **Featured + PassMark GPU Catalog**: Keep the curated 25-card **Featured** AI GPU dropdown or switch to the searchable **PassMark List (242 GPUs)** sourced from [videocardbenchmark.net](https://www.videocardbenchmark.net/gpu_list.php) — filterable by vendor (`NVIDIA`, `AMD`, `Intel`) and class (`Laptop`, `Workstation`, `Datacenter`) with PassMark G3D Mark & DirectCompute readouts.
 - **Synced 3-Mode Hardware Configurator**:
   - **Simple**: Quick rig presets, platform picker, GPU/SoC selector, and System RAM.
   - **Hybrid**: Custom overrides for VRAM / Unified Memory, bandwidth, multi-GPU count, weight quantization (`IQ2_XXS` to `FP16`), and context window (`2K`–`128K`).

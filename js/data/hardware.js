@@ -30,44 +30,13 @@ export const PLATFORMS = {
   },
 };
 
-export const DISCRETE_GPUS = [
-  // NVIDIA RTX 50 Series (Blackwell)
-  { id: 'rtx5090', name: 'NVIDIA RTX 5090', vendor: 'NVIDIA', tier: 'Consumer Flagship', vramGB: 32, bandwidthGBs: 1792, fp16Tflops: 209, nvlink: false },
-  { id: 'rtx5080', name: 'NVIDIA RTX 5080', vendor: 'NVIDIA', tier: 'Enthusiast', vramGB: 16, bandwidthGBs: 960, fp16Tflops: 112, nvlink: false },
-  { id: 'rtx5070ti', name: 'NVIDIA RTX 5070 Ti', vendor: 'NVIDIA', tier: 'Upper Midrange', vramGB: 16, bandwidthGBs: 896, fp16Tflops: 88, nvlink: false },
-  { id: 'rtx5070', name: 'NVIDIA RTX 5070', vendor: 'NVIDIA', tier: 'Midrange', vramGB: 12, bandwidthGBs: 672, fp16Tflops: 62, nvlink: false },
+import { PASSMARK_GPUS } from './passmark_gpus.js';
 
-  // NVIDIA RTX 40 Series (Ada Lovelace)
-  { id: 'rtx4090', name: 'NVIDIA RTX 4090', vendor: 'NVIDIA', tier: 'Workstation / Flagship', vramGB: 24, bandwidthGBs: 1008, fp16Tflops: 165, nvlink: false },
-  { id: 'rtx4080s', name: 'NVIDIA RTX 4080 Super', vendor: 'NVIDIA', tier: 'Enthusiast', vramGB: 16, bandwidthGBs: 736, fp16Tflops: 104, nvlink: false },
-  { id: 'rtx4070tis', name: 'NVIDIA RTX 4070 Ti Super', vendor: 'NVIDIA', tier: 'Upper Midrange', vramGB: 16, bandwidthGBs: 672, fp16Tflops: 88, nvlink: false },
-  { id: 'rtx4070s', name: 'NVIDIA RTX 4070 Super', vendor: 'NVIDIA', tier: 'Midrange', vramGB: 12, bandwidthGBs: 504, fp16Tflops: 71, nvlink: false },
-  { id: 'rtx4060ti16', name: 'NVIDIA RTX 4060 Ti 16GB', vendor: 'NVIDIA', tier: 'Value 16GB', vramGB: 16, bandwidthGBs: 288, fp16Tflops: 44, nvlink: false },
-  { id: 'rtx4060', name: 'NVIDIA RTX 4060 / Laptop', vendor: 'NVIDIA', tier: 'Entry 8GB', vramGB: 8, bandwidthGBs: 272, fp16Tflops: 30, nvlink: false },
+export const ALL_DISCRETE_GPUS = [...PASSMARK_GPUS].sort((a, b) => (b.g3dMark || 0) - (a.g3dMark || 0));
 
-  // NVIDIA RTX 30 Series (Ampere)
-  { id: 'rtx3090', name: 'NVIDIA RTX 3090 / 3090 Ti', vendor: 'NVIDIA', tier: 'Classic 24GB Lab', vramGB: 24, bandwidthGBs: 936, fp16Tflops: 71, nvlink: true },
-  { id: 'rtx3080_12', name: 'NVIDIA RTX 3080 12GB', vendor: 'NVIDIA', tier: 'Midrange', vramGB: 12, bandwidthGBs: 912, fp16Tflops: 61, nvlink: false },
-  { id: 'rtx3060_12', name: 'NVIDIA RTX 3060 12GB', vendor: 'NVIDIA', tier: 'Budget 12GB', vramGB: 12, bandwidthGBs: 360, fp16Tflops: 26, nvlink: false },
+export const DISCRETE_GPUS = PASSMARK_GPUS.filter((g) => g.featured);
 
-  // NVIDIA Workstation & Datacenter
-  { id: 'rtx_pro_6000_bw', name: 'NVIDIA RTX PRO 6000 Blackwell', vendor: 'NVIDIA', tier: 'Pro Workstation', vramGB: 96, bandwidthGBs: 1792, fp16Tflops: 250, nvlink: false },
-  { id: 'rtx6000ada', name: 'NVIDIA RTX 6000 Ada', vendor: 'NVIDIA', tier: 'Pro Workstation', vramGB: 48, bandwidthGBs: 960, fp16Tflops: 182, nvlink: false },
-  { id: 'a6000', name: 'NVIDIA RTX A6000', vendor: 'NVIDIA', tier: 'Pro Workstation', vramGB: 48, bandwidthGBs: 768, fp16Tflops: 77, nvlink: true },
-  { id: 'a100_80', name: 'NVIDIA A100 80GB SXM', vendor: 'NVIDIA', tier: 'Datacenter', vramGB: 80, bandwidthGBs: 2039, fp16Tflops: 312, nvlink: true },
-  { id: 'h100_80', name: 'NVIDIA H100 80GB SXM', vendor: 'NVIDIA', tier: 'Datacenter', vramGB: 80, bandwidthGBs: 3350, fp16Tflops: 989, nvlink: true },
-
-  // AMD Radeon & Workstation
-  { id: 'rx9070xt', name: 'AMD Radeon RX 9070 XT', vendor: 'AMD', tier: 'Upper Midrange', vramGB: 16, bandwidthGBs: 640, fp16Tflops: 97, nvlink: false },
-  { id: 'rx7900xtx', name: 'AMD Radeon RX 7900 XTX', vendor: 'AMD', tier: 'Workstation / Flagship', vramGB: 24, bandwidthGBs: 960, fp16Tflops: 123, nvlink: false },
-  { id: 'rx7900xt', name: 'AMD Radeon RX 7900 XT', vendor: 'AMD', tier: 'Enthusiast', vramGB: 20, bandwidthGBs: 800, fp16Tflops: 103, nvlink: false },
-  { id: 'rx7800xt', name: 'AMD Radeon RX 7800 XT', vendor: 'AMD', tier: 'Midrange', vramGB: 16, bandwidthGBs: 624, fp16Tflops: 74, nvlink: false },
-  { id: 'w7900', name: 'AMD Radeon PRO W7900', vendor: 'AMD', tier: 'Pro Workstation', vramGB: 48, bandwidthGBs: 864, fp16Tflops: 122, nvlink: false },
-
-  // Intel Arc
-  { id: 'arc_b580', name: 'Intel Arc B580', vendor: 'Intel', tier: 'Budget 12GB', vramGB: 12, bandwidthGBs: 456, fp16Tflops: 54, nvlink: false },
-  { id: 'arc_a770', name: 'Intel Arc A770 16GB', vendor: 'Intel', tier: 'Value 16GB', vramGB: 16, bandwidthGBs: 560, fp16Tflops: 39, nvlink: false },
-];
+export { PASSMARK_GPUS };
 
 export const APPLE_SOCS = [
   // M4 Family
