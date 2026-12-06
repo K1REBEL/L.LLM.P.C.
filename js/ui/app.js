@@ -91,6 +91,7 @@ const el = {
   gpuCatalogSwitch: document.getElementById('gpu-catalog-switch'),
   catalogFeaturedBtn: document.getElementById('catalog-featured-btn'),
   catalogPassmarkBtn: document.getElementById('catalog-passmark-btn'),
+  passmarkPowerBadge: document.getElementById('passmark-power-badge'),
   passmarkPicker: document.getElementById('passmark-picker'),
   passmarkSearch: document.getElementById('passmark-search'),
   passmarkFilters: document.getElementById('passmark-filters'),
@@ -390,6 +391,7 @@ function populateStaticOptions() {
   // Dynamic GPU catalog tab counts
   el.catalogFeaturedBtn.textContent = `Featured (${DISCRETE_GPUS.length})`;
   el.catalogPassmarkBtn.textContent = `PassMark List (${ALL_DISCRETE_GPUS.length})`;
+  el.passmarkPowerBadge.textContent = `PassMark List (${ALL_DISCRETE_GPUS.length})`;
 
   // Quick Rig Presets
   el.presetChips.innerHTML = QUICK_RIG_PRESETS.map(
@@ -579,8 +581,10 @@ function syncConfiguratorUI() {
   });
 
   // GPU Catalog Switcher & Picker Visibility (Discrete GPU only)
-  const usePassmark = isDiscrete && state.gpuCatalog === 'passmark';
-  el.gpuCatalogSwitch.hidden = !isDiscrete;
+  // Power mode drops the Featured section and opens the full searchable PassMark catalog directly.
+  const usePassmark = isDiscrete && (isPower || state.gpuCatalog === 'passmark');
+  el.gpuCatalogSwitch.hidden = !isDiscrete || isPower;
+  el.passmarkPowerBadge.hidden = !(isDiscrete && isPower);
   el.catalogFeaturedBtn.classList.toggle('active', !usePassmark);
   el.catalogFeaturedBtn.setAttribute('aria-selected', String(!usePassmark));
   el.catalogPassmarkBtn.classList.toggle('active', usePassmark);
