@@ -54,7 +54,7 @@ const state = {
   filter: 'all',
   search: '',
   sort: 'recommended',
-  expandedModelId: 'qwen3-32b',
+  expandedModelId: null,
   customModels: [],
   config: {
     platform: 'discrete',
@@ -436,6 +436,17 @@ function hydrateFromHash() {
   if (params.get('fa')) {
     c.flashAttention = params.get('fa') !== '0';
   }
+
+  // Simple mode only exposes Discrete GPU and Apple Silicon
+  if (state.mode === 'simple' && (c.platform === 'apu' || c.platform === 'cpu')) {
+    c.platform = 'discrete';
+    const gpu = findHardwarePreset('discrete', c.gpuId);
+    c.vramGB = gpu.vramGB;
+    c.vramBandwidthGBs = gpu.bandwidthGBs;
+    c.gpuTflops = gpu.fp16Tflops;
+    if (c.gpuCount < 1) c.gpuCount = 1;
+    if (c.backendId === 'mlx') c.backendId = 'llamacpp';
+  }
 }
 
 // ============================================================================
@@ -793,14 +804,19 @@ function syncConfiguratorUI() {
   el.presetStrip.hidden = isPower;
   el.presetDivider.hidden = isPower;
 
-  // Preset chips active highlight
+  // Preset chips visibility & active highlight (Simple mode omits Unified APU / CPU Only presets)
   el.presetChips.querySelectorAll('.preset-chip').forEach((chip) => {
+    const preset = QUICK_RIG_PRESETS.find((p) => p.id === chip.dataset.presetId);
+    const hideInSimple = isSimple && preset && (preset.config.platform === 'apu' || preset.config.platform === 'cpu');
+    chip.hidden = Boolean(hideInSimple);
     chip.classList.toggle('active', chip.dataset.presetId === state.activePresetId);
   });
 
-  // Platform buttons active highlight
+  // Platform buttons visibility & active highlight (Simple mode drops Unified APU & CPU Only)
   el.platformGrid.querySelectorAll('.platform-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.platformId === c.platform);
+    const pid = btn.dataset.platformId;
+    btn.hidden = isSimple && (pid === 'apu' || pid === 'cpu');
+    btn.classList.toggle('active', pid === c.platform);
   });
 
   // Apple Silicon Multi-Dimension Configurator vs Standard Hardware Preset Field
@@ -1303,6 +1319,10 @@ function selectCpu(cpuId) {
 
 function switchMode(newMode) {
   state.mode = newMode;
+  if (newMode === 'simple' && (state.config.platform === 'apu' || state.config.platform === 'cpu')) {
+    switchPlatform('discrete');
+    return;
+  }
   syncConfiguratorUI();
   renderAll();
 }
